@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getProfileById } from '../../services/profileService';
 import { sendInterest } from '../../services/interestService';
 import { blockUser } from '../../services/reportService';
@@ -13,6 +14,20 @@ export default function ProfileDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t, language } = useLanguage();
+  const optionTranslations = {
+    NEVER_MARRIED: t('options.neverMarried'), DIVORCED: t('options.divorced'), WIDOWED: t('options.widowed'),
+    AWAITING_DIVORCE: t('options.awaitingDivorce'), NUCLEAR: t('options.nuclear'), JOINT: t('options.joint'),
+    MIDDLE_CLASS: t('options.middleClass'), UPPER_MIDDLE_CLASS: t('options.upperMiddleClass'), RICH: t('options.rich'),
+    NO: t('options.no'), YES: t('options.yes'), DONT_KNOW: t('options.dontKnow'),
+    VEGETARIAN: t('options.vegetarian'), NON_VEGETARIAN: t('options.nonVegetarian'), EGGETARIAN: t('options.eggetarian'), VEGAN: t('options.vegan'),
+    MALE: t('options.male'), FEMALE: t('options.female'), OTHER: t('options.other'),
+    BACHELORS: t('options.bachelors'), BACHELORS_DEGREE: t('options.bachelors'), MASTERS: t('options.masters'), MASTERS_DEGREE: t('options.masters'),
+    DOCTORATE: t('options.doctorate'), DIPLOMA: t('options.diploma'), HIGH_SCHOOL: t('options.highSchool'),
+    BELOW_3_LAKH: t('options.below3'), '3_5_LAKH': t('options.3to5'), '5_10_LAKH': t('options.5to10'),
+    '10_20_LAKH': t('options.10to20'), '25_50_LAKH': t('options.20to50'), ABOVE_20_LAKH: t('options.above20'), ABOVE_50_LAKH: t('options.above50'),
+  };
+  const translateOption = (value) => optionTranslations[value] || value;
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -33,7 +48,7 @@ export default function ProfileDetails() {
         }
       } catch (err) {
         console.error('Failed to load profile details:', err);
-        setError(err.response?.data?.message || 'Failed to load profile');
+        setError('profileDetails.loadFailed');
       } finally {
         setLoading(false);
       }
@@ -54,27 +69,27 @@ export default function ProfileDetails() {
         setInterestSent(true);
       } else {
         console.error('Failed to send interest:', err);
-        alert(err.response?.data?.message || 'Failed to send interest');
+        alert(t('profileDetails.sendInterestFailed'));
       }
     }
   };
 
   const handleBlockUser = async () => {
-    if (!window.confirm('Are you sure you want to block this user?')) return;
+    if (!window.confirm(t('profileDetails.confirmBlock'))) return;
     try {
       const targetId = profile?.userId || profile?.id;
       await blockUser(targetId);
       setBlocked(true);
     } catch (err) {
       console.error('Failed to block user:', err);
-      alert(err.response?.data?.message || 'Failed to block user');
+      alert(t('profileDetails.blockFailed'));
     }
   };
 
   if (loading) {
     return (
       <Layout isAuthenticated={true} user={user}>
-        <Loader message="Loading profile details..." />
+        <Loader text={t('profileDetails.loading')} />
       </Layout>
     );
   }
@@ -83,19 +98,19 @@ export default function ProfileDetails() {
     return (
       <Layout isAuthenticated={true} user={user}>
         <div className="container section text-center" style={{ padding: '4rem 1rem' }}>
-          <h2>Profile Not Found</h2>
+          <h2>{t('profileLabels.profileNotFound')}</h2>
           <p className="text-secondary" style={{ margin: '1rem 0 2rem' }}>
-            {error || "The profile you are looking for does not exist or is unavailable."}
+            {error ? t(error) : t('profileLabels.profileUnavailable')}
           </p>
           <button className="btn btn-primary" onClick={() => navigate('/search')}>
-            Back to Profiles
+            {t('profileLabels.backToProfiles')}
           </button>
         </div>
       </Layout>
     );
   }
 
-  const name = profile.fullName || 'Candidate';
+  const name = profile.fullName || t('profileDetails.candidate');
   const initials = name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
   const prefs = profile.partnerPreference || {};
 
@@ -118,7 +133,7 @@ export default function ProfileDetails() {
               <div className="profile-name-row">
                 <h1 className="profile-name">{name}</h1>
                 <div className="profile-badges">
-                  {profile.isVerified && <span className="badge badge-verified">Verified</span>}
+                  {profile.isVerified && <span className="badge badge-verified">{t('profileLabels.verified')}</span>}
                 </div>
               </div>
               {profile.city && (
@@ -127,8 +142,8 @@ export default function ProfileDetails() {
                 </p>
               )}
               {profile.occupation && (
-                <p className="profile-occupation">
-                  <Briefcase size={16} /> {profile.occupation}{profile.companyName ? ` at ${profile.companyName}` : ''}
+                  <p className="profile-occupation">
+                  <Briefcase size={16} /> {profile.occupation}{profile.companyName ? ` ${t('profileDetails.companyAt')} ${profile.companyName}` : ''}
                 </p>
               )}
               {profile.highestQualification && (
@@ -144,26 +159,26 @@ export default function ProfileDetails() {
                     disabled
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', opacity: 0.8, cursor: 'not-allowed' }}
                   >
-                    <Check size={16} /> Request Sent
+                    <Check size={16} /> {t('common.requestSent')}
                   </button>
                 ) : (
                   <button className="btn btn-primary" onClick={handleSendInterest} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <Heart size={16} /> Send Interest
+                    <Heart size={16} /> {t('common.sendInterest')}
                   </button>
                 )}
 
                 {blocked ? (
                   <span className="badge badge-danger" style={{ padding: '0.6rem 1.2rem', fontSize: '0.95rem' }}>
-                    Blocked
+                    {t('profileDetails.blocked')}
                   </span>
                 ) : (
                   <button className="btn btn-ghost" onClick={handleBlockUser} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <Ban size={16} /> Block
+                    <Ban size={16} /> {t('profileDetails.block')}
                   </button>
                 )}
 
                 <Link to={`/report/${profile.userId || profile.id}`} className="btn btn-ghost profile-report-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <AlertTriangle size={16} /> Report
+                  <AlertTriangle size={16} /> {t('profileDetails.report')}
                 </Link>
               </div>
             </div>
@@ -171,47 +186,47 @@ export default function ProfileDetails() {
 
           <div className="profile-sections animate-fadeInUp" style={{ animationDelay: '0.1s' }}>
               <section className="profile-detail-section">
-                <h2>About</h2>
+                <h2>{t('profileLabels.about')}</h2>
                 {profile.aboutMe && (
                   <div className="about-section">
-                    <h3>About Me</h3>
+                    <h3>{t('profileLabels.aboutMe')}</h3>
                     <p className="about-text">{profile.aboutMe}</p>
                   </div>
                 )}
                 <div className="info-grid">
                   {profile.dateOfBirth && (
                     <div className="info-item">
-                      <span className="info-item-label">Date of Birth</span>
-                      <span className="info-item-value">{new Date(profile.dateOfBirth).toLocaleDateString()}</span>
+                      <span className="info-item-label">{t('profileLabels.dob')}</span>
+                      <span className="info-item-value">{new Date(profile.dateOfBirth).toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-IN')}</span>
                     </div>
                   )}
                   {profile.height && (
                     <div className="info-item">
-                      <span className="info-item-label">Height</span>
-                      <span className="info-item-value">{profile.height} cm</span>
+                      <span className="info-item-label">{t('profileLabels.height')}</span>
+                      <span className="info-item-value">{profile.height} {t('common.cm')}</span>
                     </div>
                   )}
                   {profile.weight && (
                     <div className="info-item">
-                      <span className="info-item-label">Weight</span>
-                      <span className="info-item-value">{profile.weight} kg</span>
+                      <span className="info-item-label">{t('profileLabels.weight')}</span>
+                      <span className="info-item-value">{profile.weight} {t('common.kg')}</span>
                     </div>
                   )}
                   {profile.bloodGroup && (
                     <div className="info-item">
-                      <span className="info-item-label">Blood Group</span>
+                      <span className="info-item-label">{t('profileLabels.bloodGroup')}</span>
                       <span className="info-item-value">{profile.bloodGroup}</span>
                     </div>
                   )}
                   {profile.maritalStatus && (
                     <div className="info-item">
-                      <span className="info-item-label">Marital Status</span>
-                      <span className="info-item-value">{profile.maritalStatus.replace('_', ' ')}</span>
+                      <span className="info-item-label">{t('profileLabels.maritalStatus')}</span>
+                      <span className="info-item-value">{translateOption(profile.maritalStatus)}</span>
                     </div>
                   )}
                   {profile.motherTongue && (
                     <div className="info-item">
-                      <span className="info-item-label">Mother Tongue</span>
+                      <span className="info-item-label">{t('profileLabels.motherTongue')}</span>
                       <span className="info-item-value">{profile.motherTongue}</span>
                     </div>
                   )}
@@ -219,41 +234,41 @@ export default function ProfileDetails() {
               </section>
 
               <section className="profile-detail-section">
-                <h2>Education &amp; Career</h2>
+                <h2>{t('profileLabels.educationCareer')}</h2>
                 <div className="info-grid">
                   {profile.highestQualification && (
                     <div className="info-item">
-                      <span className="info-item-label">Highest Qualification</span>
-                      <span className="info-item-value">{profile.highestQualification}</span>
+                      <span className="info-item-label">{t('profileLabels.qualification')}</span>
+                      <span className="info-item-value">{translateOption(profile.highestQualification)}</span>
                     </div>
                   )}
                   {profile.college && (
                     <div className="info-item">
-                      <span className="info-item-label">College / University</span>
+                      <span className="info-item-label">{t('profileLabels.college')}</span>
                       <span className="info-item-value">{profile.college}</span>
                     </div>
                   )}
                   {profile.occupation && (
                     <div className="info-item">
-                      <span className="info-item-label">Occupation</span>
+                      <span className="info-item-label">{t('profileLabels.occupation')}</span>
                       <span className="info-item-value">{profile.occupation}</span>
                     </div>
                   )}
                   {profile.companyName && (
                     <div className="info-item">
-                      <span className="info-item-label">Company</span>
+                      <span className="info-item-label">{t('profileLabels.company')}</span>
                       <span className="info-item-value">{profile.companyName}</span>
                     </div>
                   )}
                   {profile.annualIncome && (
                     <div className="info-item">
-                      <span className="info-item-label">Annual Income</span>
-                      <span className="info-item-value">{profile.annualIncome.replace(/_/g, ' ')}</span>
+                      <span className="info-item-label">{t('profileLabels.income')}</span>
+                      <span className="info-item-value">{translateOption(profile.annualIncome)}</span>
                     </div>
                   )}
                   {profile.workLocation && (
                     <div className="info-item">
-                      <span className="info-item-label">Work Location</span>
+                      <span className="info-item-label">{t('profileLabels.workLocation')}</span>
                       <span className="info-item-value">{profile.workLocation}</span>
                     </div>
                   )}
@@ -261,109 +276,109 @@ export default function ProfileDetails() {
               </section>
 
               <section className="profile-detail-section">
-                <h2>Family</h2>
+                <h2>{t('profileLabels.family')}</h2>
                 <div className="info-grid">
                   {profile.fatherName && (
                     <div className="info-item">
-                      <span className="info-item-label">Father's Name</span>
+                      <span className="info-item-label">{t('profileLabels.fatherName')}</span>
                       <span className="info-item-value">{profile.fatherName}</span>
                     </div>
                   )}
                   {profile.fatherOccupation && (
                     <div className="info-item">
-                      <span className="info-item-label">Father's Occupation</span>
+                      <span className="info-item-label">{t('profileLabels.fatherOccupation')}</span>
                       <span className="info-item-value">{profile.fatherOccupation}</span>
                     </div>
                   )}
                   {profile.motherName && (
                     <div className="info-item">
-                      <span className="info-item-label">Mother's Name</span>
+                      <span className="info-item-label">{t('profileLabels.motherName')}</span>
                       <span className="info-item-value">{profile.motherName}</span>
                     </div>
                   )}
                   {profile.motherOccupation && (
                     <div className="info-item">
-                      <span className="info-item-label">Mother's Occupation</span>
+                      <span className="info-item-label">{t('profileLabels.motherOccupation')}</span>
                       <span className="info-item-value">{profile.motherOccupation}</span>
                     </div>
                   )}
                   {profile.brothers !== null && (
                     <div className="info-item">
-                      <span className="info-item-label">Brothers</span>
+                      <span className="info-item-label">{t('profileLabels.brothers')}</span>
                       <span className="info-item-value">{profile.brothers}</span>
                     </div>
                   )}
                   {profile.sisters !== null && (
                     <div className="info-item">
-                      <span className="info-item-label">Sisters</span>
+                      <span className="info-item-label">{t('profileLabels.sisters')}</span>
                       <span className="info-item-value">{profile.sisters}</span>
                     </div>
                   )}
                   {profile.familyType && (
                     <div className="info-item">
-                      <span className="info-item-label">Family Type</span>
-                      <span className="info-item-value">{profile.familyType}</span>
+                      <span className="info-item-label">{t('profileLabels.familyType')}</span>
+                      <span className="info-item-value">{translateOption(profile.familyType)}</span>
                     </div>
                   )}
                   {profile.familyStatus && (
                     <div className="info-item">
-                      <span className="info-item-label">Family Status</span>
-                      <span className="info-item-value">{profile.familyStatus.replace(/_/g, ' ')}</span>
+                      <span className="info-item-label">{t('profileLabels.familyStatus')}</span>
+                      <span className="info-item-value">{translateOption(profile.familyStatus)}</span>
                     </div>
                   )}
                 </div>
               </section>
 
               <section className="profile-detail-section">
-                <h2>Religion &amp; Lifestyle</h2>
+                <h2>{t('profileLabels.religionLifestyle')}</h2>
                 <div className="info-grid">
                   {profile.religion && (
                     <div className="info-item">
-                      <span className="info-item-label">Religion</span>
+                      <span className="info-item-label">{t('profileLabels.religion')}</span>
                       <span className="info-item-value">{profile.religion}</span>
                     </div>
                   )}
                   {profile.caste && (
                     <div className="info-item">
-                      <span className="info-item-label">Caste</span>
+                      <span className="info-item-label">{t('profileLabels.caste')}</span>
                       <span className="info-item-value">{profile.caste}</span>
                     </div>
                   )}
                   {profile.gotra && (
                     <div className="info-item">
-                      <span className="info-item-label">Gotra</span>
+                      <span className="info-item-label">{t('profileLabels.gotra')}</span>
                       <span className="info-item-value">{profile.gotra}</span>
                     </div>
                   )}
                   {profile.manglikStatus && (
                     <div className="info-item">
-                      <span className="info-item-label">Manglik Status</span>
-                      <span className="info-item-value">{profile.manglikStatus}</span>
+                      <span className="info-item-label">{t('profileLabels.manglik')}</span>
+                      <span className="info-item-value">{translateOption(profile.manglikStatus)}</span>
                     </div>
                   )}
                   {profile.diet && (
                     <div className="info-item">
-                      <span className="info-item-label">Diet</span>
-                      <span className="info-item-value">{profile.diet}</span>
+                      <span className="info-item-label">{t('profileLabels.diet')}</span>
+                      <span className="info-item-value">{translateOption(profile.diet)}</span>
                     </div>
                   )}
                   {profile.smoking && (
                     <div className="info-item">
-                      <span className="info-item-label">Smoking</span>
-                      <span className="info-item-value">{profile.smoking}</span>
+                      <span className="info-item-label">{t('profileLabels.smoking')}</span>
+                      <span className="info-item-value">{translateOption(profile.smoking)}</span>
                     </div>
                   )}
                   {profile.drinking && (
                     <div className="info-item">
-                      <span className="info-item-label">Drinking</span>
-                      <span className="info-item-value">{profile.drinking}</span>
+                      <span className="info-item-label">{t('profileLabels.drinking')}</span>
+                      <span className="info-item-value">{translateOption(profile.drinking)}</span>
                     </div>
                   )}
                 </div>
 
                 {profile.hobbies && (
                   <div className="lifestyle-section">
-                    <h3>Hobbies & Interests</h3>
+                    <h3>{t('profileLabels.hobbies')}</h3>
                     <div className="chips-container">
                       {(typeof profile.hobbies === 'string' ? profile.hobbies.split(',') : profile.hobbies).map((hobby) => (
                         <span className="chip chip-active" key={hobby}>{hobby.trim()}</span>
@@ -374,39 +389,39 @@ export default function ProfileDetails() {
               </section>
 
               <section className="profile-detail-section">
-                <h2>Partner Preferences</h2>
+                <h2>{t('profileLabels.preferences')}</h2>
                 <div className="info-grid">
                   {prefs.ageMin && prefs.ageMax && (
                     <div className="info-item">
-                      <span className="info-item-label">Preferred Age</span>
-                      <span className="info-item-value">{prefs.ageMin} - {prefs.ageMax} yrs</span>
+                      <span className="info-item-label">{t('profileLabels.preferredAge')}</span>
+                      <span className="info-item-value">{prefs.ageMin} - {prefs.ageMax} {t('common.years')}</span>
                     </div>
                   )}
                   {prefs.heightMin && prefs.heightMax && (
                     <div className="info-item">
-                      <span className="info-item-label">Preferred Height</span>
-                      <span className="info-item-value">{prefs.heightMin} - {prefs.heightMax} cm</span>
+                      <span className="info-item-label">{t('profileLabels.preferredHeight')}</span>
+                      <span className="info-item-value">{prefs.heightMin} - {prefs.heightMax} {t('common.cm')}</span>
                     </div>
                   )}
                   {prefs.education && (
                     <div className="info-item">
-                      <span className="info-item-label">Preferred Education</span>
+                      <span className="info-item-label">{t('profileLabels.preferredEducation')}</span>
                       <span className="info-item-value">
-                        {Array.isArray(prefs.education) ? prefs.education.join(', ') : prefs.education}
+                        {Array.isArray(prefs.education) ? prefs.education.map(translateOption).join(', ') : translateOption(prefs.education)}
                       </span>
                     </div>
                   )}
                   {prefs.occupation && (
                     <div className="info-item">
-                      <span className="info-item-label">Preferred Occupation</span>
+                      <span className="info-item-label">{t('profileLabels.preferredOccupation')}</span>
                       <span className="info-item-value">
-                        {Array.isArray(prefs.occupation) ? prefs.occupation.join(', ') : prefs.occupation}
+                        {Array.isArray(prefs.occupation) ? prefs.occupation.map(translateOption).join(', ') : translateOption(prefs.occupation)}
                       </span>
                     </div>
                   )}
                   {prefs.locations && (
                     <div className="info-item">
-                      <span className="info-item-label">Preferred Location</span>
+                      <span className="info-item-label">{t('profileLabels.preferredLocation')}</span>
                       <span className="info-item-value">
                         {Array.isArray(prefs.locations) ? prefs.locations.join(', ') : prefs.locations}
                       </span>
@@ -414,7 +429,7 @@ export default function ProfileDetails() {
                   )}
                   {prefs.otherExpectations && (
                     <div className="info-item" style={{ gridColumn: '1 / -1' }}>
-                      <span className="info-item-label">Other Expectations</span>
+                      <span className="info-item-label">{t('profileLabels.expectations')}</span>
                       <span className="info-item-value">{prefs.otherExpectations}</span>
                     </div>
                   )}

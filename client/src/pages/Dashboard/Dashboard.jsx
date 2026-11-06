@@ -8,12 +8,14 @@ import Layout from '../../components/layout/Layout';
 import ProfileCard from '../../components/common/ProfileCard';
 import Loader from '../../components/common/Loader';
 import { getProfileCompletenessDetails } from '../../utils/profileCompleteness';
+import { useLanguage } from '../../context/LanguageContext';
 import { Sparkles, Heart, Handshake, MapPin, Check, X } from 'lucide-react';
 import './Dashboard.css';
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const [matches, setMatches] = useState([]);
   const [interests, setInterests] = useState([]);
   const [recommended, setRecommended] = useState([]);
@@ -54,7 +56,7 @@ export default function Dashboard() {
           const transformed = matchesRes.value.data.data.map((m) => ({
             id: m.user?.id || m.matchId,
             matchId: m.matchId,
-            fullName: m.user?.profile?.fullName || 'Matched User',
+            fullName: m.user?.profile?.fullName || null,
             city: m.user?.profile?.city,
             occupation: m.user?.profile?.occupation,
             highestQualification: m.user?.profile?.highestQualification,
@@ -62,7 +64,7 @@ export default function Dashboard() {
             dateOfBirth: m.user?.profile?.dateOfBirth,
             isMatched: true,
             isVerified: true,
-            phone: m.user?.phone || 'Phone shared upon match',
+            phone: m.user?.phone || null,
           }));
           setMatches(transformed);
         }
@@ -72,7 +74,7 @@ export default function Dashboard() {
         }
       } catch (err) {
         console.error('Failed to load dashboard data:', err);
-        setError('Failed to load some dashboard data');
+        setError('dashboard.loadFailed');
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -96,7 +98,7 @@ export default function Dashboard() {
         const transformed = matchesRes.data.data.map((m) => ({
           id: m.user?.id || m.matchId,
           matchId: m.matchId,
-          fullName: m.user?.profile?.fullName || 'Matched User',
+            fullName: m.user?.profile?.fullName || null,
           city: m.user?.profile?.city,
           occupation: m.user?.profile?.occupation,
           highestQualification: m.user?.profile?.highestQualification,
@@ -104,7 +106,7 @@ export default function Dashboard() {
           dateOfBirth: m.user?.profile?.dateOfBirth,
           isMatched: true,
           isVerified: true,
-          phone: m.user?.phone || 'Phone shared upon match',
+            phone: m.user?.phone || null,
         }));
         setMatches(transformed);
       }
@@ -131,7 +133,7 @@ export default function Dashboard() {
         setSentInterestsMap((prev) => ({ ...prev, [targetUserId]: true }));
       } else {
         console.error('Failed to send interest:', err);
-        alert(err.response?.data?.message || 'Failed to send interest request');
+        alert(t('dashboard.sendInterestFailed'));
       }
     }
   };
@@ -144,7 +146,7 @@ export default function Dashboard() {
   const dashOffset = circumference - (completionPercent / 100) * circumference;
 
   const today = new Date();
-  const dateStr = today.toLocaleDateString('en-IN', {
+  const dateStr = today.toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-IN', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -159,11 +161,11 @@ export default function Dashboard() {
           <section className="welcome-banner animate-fadeInUp">
             <div className="welcome-content">
               <h1 className="welcome-title">
-                Welcome back, <span className="text-gradient">{displayName}!</span>
+                {t('dashboard.welcome')} <span className="text-gradient">{displayName}!</span>
               </h1>
               <p className="welcome-date">{dateStr}</p>
               <p className="welcome-subtitle">
-                You have <strong>{interests.length} interests</strong> and <strong>{matches.length} matches</strong>
+                {t('dashboard.summary')} <strong>{interests.length} {t('dashboard.interestsReceived')}</strong> {t('dashboard.and')} <strong>{matches.length} {t('dashboard.matches')}</strong>
               </p>
             </div>
             <div className="welcome-decorative">
@@ -200,21 +202,21 @@ export default function Dashboard() {
                     {completionPercent}%
                   </text>
                   <text x="60" y="72" className="completion-ring-subtext" textAnchor="middle">
-                    Complete
+                    {t('dashboard.complete')}
                   </text>
                 </svg>
               </div>
               <div className="completion-info">
-                <h3>{completionPercent === 100 ? 'Profile Complete!' : 'Complete Your Profile'}</h3>
+                <h3>{completionPercent === 100 ? t('dashboard.profileComplete') : t('dashboard.completeProfile')}</h3>
                 <p>
                   {completionPercent === 100
-                    ? 'Your profile is 100% complete and fully optimized for matches'
+                    ? t('dashboard.optimized')
                     : completionDetails.missing.length > 0
-                    ? `Add ${completionDetails.missing.slice(0, 2).join(', ')} to boost your visibility`
-                    : 'Add more details to get better matches'}
+                    ? t('dashboard.addVisibility')
+                    : t('dashboard.addDetails')}
                 </p>
                 <Link to={user?.profile ? '/profile/edit' : '/profile/create'} className="btn btn-primary btn-sm">
-                  {completionPercent === 100 ? 'Edit Profile →' : 'Complete Now →'}
+                  {completionPercent === 100 ? t('dashboard.editProfile') : t('dashboard.completeNow')}
                 </Link>
               </div>
             </div>
@@ -224,35 +226,35 @@ export default function Dashboard() {
               <div className="stat-card animate-fadeInUp" style={{ animationDelay: '0.15s' }}>
                 <div className="stat-card-icon"><Heart size={24} color="var(--color-primary)" /></div>
                 <div className="stat-card-number">{interests.length}</div>
-                <div className="stat-card-label">Interests Received</div>
+                <div className="stat-card-label">{t('dashboard.interestsLabel')}</div>
               </div>
               <div className="stat-card animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
                 <div className="stat-card-icon"><Handshake size={24} color="var(--color-primary)" /></div>
                 <div className="stat-card-number">{matches.length}</div>
-                <div className="stat-card-label">Matches</div>
+                <div className="stat-card-label">{t('dashboard.matchLabel')}</div>
               </div>
             </div>
           </section>
 
           {loading ? (
-            <Loader message="Loading dashboard..." />
+            <Loader text={t('dashboard.loading')} />
           ) : (
             <>
               {error && (
                 <div className="alert alert-warning" style={{ margin: '1rem 0' }}>
-                  {error}
+                  {t(error)}
                 </div>
               )}
 
               {/* Recent Matches */}
               <section className="dashboard-section animate-fadeInUp" style={{ animationDelay: '0.3s' }}>
                 <div className="section-header">
-                  <h2>Recent Matches</h2>
-                  <Link to="/matches" className="section-link">View All →</Link>
+                  <h2>{t('dashboard.recentMatches')}</h2>
+                  <Link to="/matches" className="section-link">{t('dashboard.viewAll')}</Link>
                 </div>
                 {matches.length === 0 ? (
                   <p className="text-secondary" style={{ padding: '1rem 0' }}>
-                    No matches yet. Send interests or accept incoming interests to match with users!
+                    {t('dashboard.noMatches')}
                   </p>
                 ) : (
                   <div className="scroll-row">
@@ -272,20 +274,20 @@ export default function Dashboard() {
               {/* New Interests */}
               <section className="dashboard-section animate-fadeInUp" style={{ animationDelay: '0.35s' }}>
                 <div className="section-header">
-                  <h2>New Interests</h2>
-                  <Link to="/interests" className="section-link">View All →</Link>
+                  <h2>{t('dashboard.newInterests')}</h2>
+                  <Link to="/interests" className="section-link">{t('dashboard.viewAll')}</Link>
                 </div>
                 {interests.length === 0 ? (
                   <p className="text-secondary" style={{ padding: '1rem 0' }}>
-                    No pending interests received yet.
+                    {t('dashboard.noInterests')}
                   </p>
                 ) : (
                   <div className="interests-list">
                     {interests.map((interest) => {
                       const senderProfile = interest.sender?.profile;
-                      const senderName = senderProfile?.fullName || 'Interested Candidate';
+                      const senderName = senderProfile?.fullName || t('dashboard.interestedCandidate');
                       const initials = senderName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
-                      const city = senderProfile?.city || 'Location not specified';
+                      const city = senderProfile?.city || t('common.notSpecified');
 
                       return (
                         <div className="interest-item glass-card" key={interest.id}>
@@ -304,13 +306,13 @@ export default function Dashboard() {
                               className="btn btn-success btn-sm"
                               onClick={() => handleAccept(interest.id)}
                             >
-                              <Check size={14} style={{ marginRight: '4px' }} /> Accept
+                              <Check size={14} style={{ marginRight: '4px' }} /> {t('dashboard.accept')}
                             </button>
                             <button
                               className="btn btn-danger btn-sm"
                               onClick={() => handleReject(interest.id)}
                             >
-                              <X size={14} style={{ marginRight: '4px' }} /> Reject
+                              <X size={14} style={{ marginRight: '4px' }} /> {t('dashboard.reject')}
                             </button>
                           </div>
                         </div>
@@ -323,12 +325,12 @@ export default function Dashboard() {
               {/* Discover Profiles */}
               <section className="dashboard-section animate-fadeInUp" style={{ animationDelay: '0.37s' }}>
                 <div className="section-header">
-                  <h2>Recommended Profiles</h2>
-                  <Link to="/search" className="section-link">Browse All →</Link>
+                  <h2>{t('dashboard.recommended')}</h2>
+                  <Link to="/search" className="section-link">{t('dashboard.browseAll')}</Link>
                 </div>
                 {recommended.length === 0 ? (
                   <p className="text-secondary" style={{ padding: '1rem 0' }}>
-                    No recommended profiles available yet. Check back soon!
+                    {t('dashboard.noRecommendations')}
                   </p>
                 ) : (
                   <div className="profiles-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 'var(--spacing-lg)' }}>

@@ -1,5 +1,6 @@
 .register-container {
   min-height: 100vh;
+  padding-top: var(--navbar-height);
   display: grid;
   grid-template-columns: 1.2fr 1fr;
 }
@@ -76,19 +77,75 @@
   padding: var(--spacing-2xl);
 }
 
-.clerk-auth-container {
+.firebase-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.firebase-auth-form form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.firebase-auth-form label {
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  margin-top: var(--spacing-sm);
+}
+
+.firebase-auth-form input {
+  width: 100%;
+  padding: 0.8rem 0.9rem;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.firebase-auth-form input:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.firebase-auth-submit {
+  width: 100%;
+  margin-top: var(--spacing-md);
+}
+
+.firebase-auth-message {
+  color: var(--color-danger, #b42318);
+  font-size: var(--fs-sm);
+}
+
+.firebase-auth-hint {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
+}
+
+.firebase-recaptcha {
   display: flex;
   justify-content: center;
-  width: 100%;
+  margin-top: var(--spacing-sm);
+  overflow-x: auto;
 }
 
-.clerk-auth-container .cl-rootBox {
-  width: 100%;
+.firebase-sms-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-relaxed);
 }
 
-.clerk-auth-container .cl-card {
-  margin: 0;
-  padding: 0;
+.firebase-sms-consent input {
+  width: auto;
+  margin-top: 0.2rem;
 }
 
 @media (max-width: 1024px) {

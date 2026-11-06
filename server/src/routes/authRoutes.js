@@ -6,7 +6,7 @@ const router = Router();
 
 /**
  * GET /api/auth/me
- * Returns the authenticated user's data (Clerk-verified).
+ * Returns the authenticated user's data (Firebase-verified).
  */
 router.get('/me', protect, async (req, res) => {
   try {

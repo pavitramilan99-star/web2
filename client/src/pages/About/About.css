@@ -1,11 +1,12 @@
-.about-page { }
-.about-story-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: var(--spacing-2xl); align-items: center; }
+.about-page { width: 100%; min-width: 0; overflow-x: clip; }
+.about-page .about-team-grid { grid-template-columns: repeat(2, minmax(0, 260px)); justify-content: center; }
+.about-story-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--spacing-2xl); align-items: center; }
+.about-story-grid > * { min-width: 0; }
 .about-shape-container { display: flex; align-items: center; justify-content: center; }
-.about-shape {
-  width: 250px; height: 250px; border-radius: 50%;
-  background: var(--gradient-primary); opacity: 0.2; filter: blur(40px);
-}
-.about-steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--spacing-lg); text-align: center; margin-top: var(--spacing-xl); }
+.about-story-image { display: block; width: min(100%, 380px); max-height: 420px; object-fit: contain; }
+.about-steps-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--spacing-lg); text-align: center; margin-top: var(--spacing-xl); }
+.about-steps-grid > *,
+.about-page .grid-3 > * { min-width: 0; overflow-wrap: anywhere; }
 .about-step-num {
   width: 48px; height: 48px; border-radius: 50%; background: var(--gradient-primary); color: white;
   display: flex; align-items: center; justify-content: center; font-weight: var(--fw-bold);
@@ -13,8 +14,14 @@
 }
 .about-step h4 { margin-bottom: 4px; }
 @media (max-width: 768px) {
-  .about-story-grid { grid-template-columns: 1fr; }
+  .about-page .container { padding-left: clamp(1rem, 5vw, 1.5rem); padding-right: clamp(1rem, 5vw, 1.5rem); }
+  .about-page .section { padding-top: var(--spacing-2xl); padding-bottom: var(--spacing-2xl); }
+  .about-story-grid { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-xl); }
   .about-shape-container { display: none; }
-  .about-steps-grid { grid-template-columns: 1fr 1fr; }
+  .about-steps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-lg) var(--spacing-md); }
 }
-@media (max-width: 480px) { .about-steps-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .about-page .about-team-grid { grid-template-columns: minmax(0, 260px); }
+  .about-steps-grid { grid-template-columns: minmax(0, 1fr); }
+  .about-page .card { padding: var(--spacing-lg) !important; }
+}

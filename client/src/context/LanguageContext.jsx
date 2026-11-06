@@ -10,8 +10,8 @@ const LanguageContext = createContext();
 /**
  * Resolve a dot-notation key (e.g. "nav.dashboard") from a translations object.
  */
-function resolve(obj, path) {
-  return path.split('.').reduce((acc, key) => acc?.[key], obj) ?? path;
+function resolve(obj, path, fallback = path) {
+  return path.split('.').reduce((acc, key) => acc?.[key], obj) ?? fallback;
 }
 
 export function LanguageProvider({ children }) {
@@ -47,7 +47,7 @@ export function LanguageProvider({ children }) {
    * Translate a key. Example: t('nav.dashboard') → "Dashboard" or "डैशबोर्ड"
    */
   const t = useCallback(
-    (key) => resolve(translations[language], key),
+    (key, fallback = key) => resolve(translations[language], key, fallback),
     [language]
   );
 

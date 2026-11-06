@@ -1,19 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import LanguageToggle from '../../components/layout/LanguageToggle';
 import { createProfile } from '../../services/profileService';
 import StepIndicator from '../../components/common/StepIndicator';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import { User, GraduationCap, Users, Heart, Check, LogOut, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 import './ProfileCreate.css';
-
-const STEP_LABELS = [
-  'Personal Details',
-  'Education & Career',
-  'Family & Lifestyle',
-  'Partner Preferences',
-];
 
 const INITIAL_FORM_DATA = {
   // Step 1: Personal
@@ -75,29 +70,30 @@ const INITIAL_FORM_DATA = {
 
 export default function ProfileCreate() {
   const navigate = useNavigate();
-  const { user, clerkUser, logout, refreshUser } = useAuth();
+  const { user, firebaseUser, logout, refreshUser } = useAuth();
+  const { t } = useLanguage();
+  const stepLabels = [t('profileCreate.labelStep1'), t('profileCreate.labelStep2'), t('profileCreate.labelStep3'), t('profileCreate.labelStep4')];
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState({
     ...INITIAL_FORM_DATA,
-    fullName: clerkUser?.fullName || user?.email?.split('@')[0] || '',
-    phone: user?.phone || clerkUser?.primaryPhoneNumber?.phoneNumber || '',
+    fullName: firebaseUser?.displayName || user?.email?.split('@')[0] || '',
+    phone: user?.phone || firebaseUser?.phoneNumber || '',
   });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
-  // Auto-populate user's full name from Clerk if available
+  // Auto-populate the user's name from Firebase when available.
   useEffect(() => {
-    if (clerkUser || user) {
+    if (firebaseUser || user) {
       const derivedName =
-        clerkUser?.fullName ||
-        [clerkUser?.firstName, clerkUser?.lastName].filter(Boolean).join(' ') ||
+        firebaseUser?.displayName ||
         user?.email?.split('@')[0] ||
         '';
 
       setFormData((prev) => (prev.fullName ? prev : { ...prev, fullName: derivedName }));
     }
-  }, [clerkUser, user]);
+  }, [firebaseUser, user]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -110,15 +106,15 @@ export default function ProfileCreate() {
   const validateStep = (step) => {
     const errs = {};
     if (step === 0) {
-      if (!formData.fullName.trim()) errs.fullName = 'Full name is required';
-      if (!formData.gender) errs.gender = 'Please select your gender';
-      if (!formData.dateOfBirth) errs.dateOfBirth = 'Date of birth is required';
-      if (!formData.maritalStatus) errs.maritalStatus = 'Marital status is required';
+      if (!formData.fullName.trim()) errs.fullName = 'profileCreate.requiredFullName';
+      if (!formData.gender) errs.gender = 'profileCreate.selectGender';
+      if (!formData.dateOfBirth) errs.dateOfBirth = 'profileCreate.requiredDob';
+      if (!formData.maritalStatus) errs.maritalStatus = 'profileCreate.requiredMaritalStatus';
       if (formData.height && (Number(formData.height) < 100 || Number(formData.height) > 250)) {
-        errs.height = 'Height must be between 100 and 250 cm';
+        errs.height = 'profileCreate.heightRange';
       }
       if (formData.weight && (Number(formData.weight) < 30 || Number(formData.weight) > 200)) {
-        errs.weight = 'Weight must be between 30 and 200 kg';
+        errs.weight = 'profileCreate.weightRange';
       }
     }
     setErrors(errs);
@@ -127,7 +123,7 @@ export default function ProfileCreate() {
 
   const handleNext = () => {
     if (validateStep(currentStep)) {
-      setCurrentStep((prev) => Math.min(prev + 1, STEP_LABELS.length - 1));
+      setCurrentStep((prev) => Math.min(prev + 1, stepLabels.length - 1));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -207,21 +203,13 @@ export default function ProfileCreate() {
       navigate('/dashboard');
     } catch (err) {
       console.error('Failed to create profile:', err);
-      const serverErrors = err.response?.data?.errors;
-      if (serverErrors && Array.isArray(serverErrors)) {
-        const messages = serverErrors.map((e) => `${e.field}: ${e.message}`).join(', ');
-        setSubmitError(`Validation failed: ${messages}`);
-      } else {
-        setSubmitError(
-          err.response?.data?.message || 'Failed to create profile. Please check all required fields.'
-        );
-      }
+      setSubmitError('profileCreate.submitFailed');
     } finally {
       setLoading(false);
     }
   };
 
-  const userEmail = user?.email || clerkUser?.primaryEmailAddress?.emailAddress || '';
+  const userEmail = user?.email || firebaseUser?.email || '';
   const userDisplayName = formData.fullName || userEmail.split('@')[0] || 'User';
 
   return (
@@ -233,6 +221,7 @@ export default function ProfileCreate() {
             <span className="logo-text">Pavitra <span className="logo-accent">Milan</span></span>
           </Link>
           <div className="topbar-actions">
+            <LanguageToggle />
             {userEmail && (
               <span className="user-badge" title={userEmail}>
                 <span className="user-badge-dot" />
@@ -243,10 +232,10 @@ export default function ProfileCreate() {
               type="button"
               className="btn-logout-minimal"
               onClick={logout}
-              title="Sign out or switch account"
+              title={t('nav.logout')}
             >
               <LogOut size={15} />
-              <span>Sign Out</span>
+              <span>{t('nav.logout')}</span>
             </button>
           </div>
         </div>
@@ -256,24 +245,24 @@ export default function ProfileCreate() {
         {/* Welcome & Explanatory Banner */}
         <div className="profile-create-header text-center">
           <div className="welcome-pill">
-            <Sparkles size={14} /> Quick One-Time Profile Setup
+            <Sparkles size={14} /> {t('profileCreate.quickSetup')}
           </div>
           <h1 className="header-title">
-            Complete Your <span className="text-gradient">Matrimonial Profile</span>
+            {t('profileCreate.completeYour')} <span className="text-gradient">{t('profileCreate.title')}</span>
           </h1>
           <p className="header-subtitle">
-            Welcome, <strong>{userDisplayName}</strong>! Fill in your basic details so candidates can find and connect with you.
+            {t('profileCreate.welcome')} <strong>{userDisplayName}</strong>! {t('profileCreate.subtitle')}
           </p>
         </div>
 
         {/* Step Indicator */}
         <div className="step-indicator-wrapper">
-          <StepIndicator steps={STEP_LABELS} currentStep={currentStep} />
+          <StepIndicator steps={stepLabels} currentStep={currentStep} />
         </div>
 
         {submitError && (
           <div className="alert alert-danger animate-fadeInUp">
-            {submitError}
+            {t(submitError)}
           </div>
         )}
 
@@ -286,99 +275,99 @@ export default function ProfileCreate() {
                   <User size={20} />
                 </div>
                 <div>
-                  <h2 className="step-title">Step 1: Personal Details</h2>
-                  <p className="step-subtitle">Essential details to display your age, location, and marital status.</p>
+                  <h2 className="step-title">{t('profileCreate.step1')}</h2>
+                  <p className="step-subtitle">{t('profileCreate.step1Desc')}</p>
                 </div>
               </div>
 
               <div className="form-grid">
                 <Input
-                  label="Full Name *"
+                  label={`${t('fields.fullName')} *`}
                   name="fullName"
                   value={formData.fullName}
                   onChange={handleChange}
-                  error={errors.fullName}
+                  error={errors.fullName && t(errors.fullName)}
                   required
-                  placeholder="e.g. Yash Verma"
+                  placeholder={t('fields.exampleName')}
                 />
 
                 <Input
-                  label="WhatsApp Number"
+                  label={t('fields.whatsApp')}
                   name="phone"
                   type="tel"
                   value={formData.phone}
                   onChange={handleChange}
-                  placeholder="Include country code, e.g. +91 98765 43210"
+                  placeholder={t('fields.phoneWithCode')}
                 />
 
                 <Input
-                  label="Gender *"
+                  label={`${t('fields.gender')} *`}
                   name="gender"
                   type="select"
                   value={formData.gender}
                   onChange={handleChange}
-                  error={errors.gender}
+                  error={errors.gender && t(errors.gender)}
                   required
                 >
-                  <option value="">-- Select Gender --</option>
-                  <option value="MALE">Male</option>
-                  <option value="FEMALE">Female</option>
-                  <option value="OTHER">Other</option>
+                  <option value="">{t('fields.selectGender')}</option>
+                  <option value="MALE">{t('options.male')}</option>
+                  <option value="FEMALE">{t('options.female')}</option>
+                  <option value="OTHER">{t('options.other')}</option>
                 </Input>
 
                 <Input
-                  label="Date of Birth *"
+                  label={`${t('fields.dateOfBirth')} *`}
                   name="dateOfBirth"
                   type="date"
                   value={formData.dateOfBirth}
                   onChange={handleChange}
-                  error={errors.dateOfBirth}
+                  error={errors.dateOfBirth && t(errors.dateOfBirth)}
                   required
                 />
 
                 <Input
-                  label="Marital Status *"
+                  label={`${t('fields.maritalStatus')} *`}
                   name="maritalStatus"
                   type="select"
                   value={formData.maritalStatus}
                   onChange={handleChange}
-                  error={errors.maritalStatus}
+                  error={errors.maritalStatus && t(errors.maritalStatus)}
                   required
                 >
-                  <option value="NEVER_MARRIED">Never Married</option>
-                  <option value="DIVORCED">Divorced</option>
-                  <option value="WIDOWED">Widowed</option>
-                  <option value="AWAITING_DIVORCE">Awaiting Divorce</option>
+                  <option value="NEVER_MARRIED">{t('options.neverMarried')}</option>
+                  <option value="DIVORCED">{t('options.divorced')}</option>
+                  <option value="WIDOWED">{t('options.widowed')}</option>
+                  <option value="AWAITING_DIVORCE">{t('options.awaitingDivorce')}</option>
                 </Input>
 
                 <Input
-                  label="City"
+                  label={t('fields.city')}
                   name="city"
                   value={formData.city}
                   onChange={handleChange}
-                  placeholder="e.g. Delhi / Indore"
+                  placeholder={t('fields.placeholderCity')}
                 />
 
                 <Input
-                  label="State"
+                  label={t('fields.state')}
                   name="state"
                   value={formData.state}
                   onChange={handleChange}
-                  placeholder="e.g. Delhi NCR / Madhya Pradesh"
+                  placeholder={t('fields.placeholderState')}
                 />
 
                 <Input
-                  label="Height (in cm)"
+                  label={t('fields.height')}
                   name="height"
                   type="number"
                   value={formData.height}
                   onChange={handleChange}
                   error={errors.height}
-                  placeholder="e.g. 175"
+                  placeholder={t('fields.placeholderHeight')}
                 />
 
                 <Input
-                  label="Blood Group"
+                  label={t('fields.bloodGroup')}
                   name="bloodGroup"
                   type="select"
                   value={formData.bloodGroup}
@@ -396,12 +385,12 @@ export default function ProfileCreate() {
               </div>
 
               <Input
-                label="About Yourself (Optional)"
+                label={`${t('fields.aboutMe')} ${t('fields.optional')}`}
                 name="aboutMe"
                 type="textarea"
                 value={formData.aboutMe}
                 onChange={handleChange}
-                placeholder="Share a short introduction about your lifestyle, personality, and hobbies..."
+                placeholder={t('fields.aboutPlaceholder')}
                 rows="3"
               />
             </div>
@@ -415,52 +404,52 @@ export default function ProfileCreate() {
                   <GraduationCap size={20} />
                 </div>
                 <div>
-                  <h2 className="step-title">Step 2: Education & Career</h2>
-                  <p className="step-subtitle">Share your academic qualifications and current profession (optional).</p>
+                  <h2 className="step-title">{t('profileCreate.step2')}</h2>
+                  <p className="step-subtitle">{t('profileCreate.step2Desc')}</p>
                 </div>
               </div>
 
               <div className="form-grid">
                 <Input
-                  label="Highest Qualification"
+                  label={t('fields.highestQualification')}
                   name="highestQualification"
                   type="select"
                   value={formData.highestQualification}
                   onChange={handleChange}
                 >
-                  <option value="BACHELORS">Bachelor's Degree</option>
-                  <option value="MASTERS">Master's Degree</option>
-                  <option value="DOCTORATE">PhD / Doctorate</option>
-                  <option value="DIPLOMA">Diploma</option>
-                  <option value="HIGH_SCHOOL">High School</option>
+                  <option value="BACHELORS">{t('options.bachelors')}</option>
+                  <option value="MASTERS">{t('options.masters')}</option>
+                  <option value="DOCTORATE">{t('options.doctorate')}</option>
+                  <option value="DIPLOMA">{t('options.diploma')}</option>
+                  <option value="HIGH_SCHOOL">{t('options.highSchool')}</option>
                 </Input>
 
                 <Input
-                  label="College / University"
+                  label={t('fields.college')}
                   name="college"
                   value={formData.college}
                   onChange={handleChange}
-                  placeholder="e.g. Delhi University / IIT"
+                  placeholder={t('fields.placeholderCollege')}
                 />
 
                 <Input
-                  label="Occupation"
+                  label={t('fields.occupation')}
                   name="occupation"
                   value={formData.occupation}
                   onChange={handleChange}
-                  placeholder="e.g. Software Engineer / Entrepreneur"
+                  placeholder={t('fields.placeholderOccupation')}
                 />
 
                 <Input
-                  label="Company Name"
+                  label={t('fields.company')}
                   name="companyName"
                   value={formData.companyName}
                   onChange={handleChange}
-                  placeholder="e.g. Tech Corp / Self-Employed"
+                  placeholder={t('fields.placeholderCompany')}
                 />
 
                 <Input
-                  label="Annual Income"
+                  label={t('fields.annualIncome')}
                   name="annualIncome"
                   type="select"
                   value={formData.annualIncome}
@@ -470,16 +459,16 @@ export default function ProfileCreate() {
                   <option value="5_10_LAKH">₹5L - ₹10L</option>
                   <option value="10_20_LAKH">₹10L - ₹20L</option>
                   <option value="25_50_LAKH">₹25L - ₹50L</option>
-                  <option value="ABOVE_50_LAKH">Above ₹50 Lakh</option>
-                  <option value="BELOW_3_LAKH">Below ₹3 Lakh</option>
+                  <option value="ABOVE_50_LAKH">{t('options.above50')}</option>
+                  <option value="BELOW_3_LAKH">{t('options.below3')}</option>
                 </Input>
 
                 <Input
-                  label="Work Location"
+                  label={t('fields.workLocation')}
                   name="workLocation"
                   value={formData.workLocation}
                   onChange={handleChange}
-                  placeholder="e.g. Delhi NCR / Remote"
+                  placeholder={t('fields.placeholderWork')}
                 />
               </div>
             </div>
@@ -493,79 +482,79 @@ export default function ProfileCreate() {
                   <Users size={20} />
                 </div>
                 <div>
-                  <h2 className="step-title">Step 3: Family, Religion & Lifestyle</h2>
-                  <p className="step-subtitle">Cultural and family background details (optional).</p>
+                  <h2 className="step-title">{t('profileCreate.step3')}</h2>
+                  <p className="step-subtitle">{t('profileCreate.step3Desc')}</p>
                 </div>
               </div>
 
               <div className="form-grid">
                 <Input
-                  label="Religion"
+                  label={t('fields.religion')}
                   name="religion"
                   value={formData.religion}
                   onChange={handleChange}
-                  placeholder="e.g. Hindu"
+                  placeholder={t('fields.placeholderReligion')}
                 />
 
                 <Input
-                  label="Caste / Community"
+                  label={t('fields.caste')}
                   name="caste"
                   value={formData.caste}
                   onChange={handleChange}
-                  placeholder="e.g. Verma / Brahmin / Any"
+                  placeholder={t('fields.placeholderCaste')}
                 />
 
                 <Input
-                  label="Mother Tongue"
+                  label={t('fields.motherTongue')}
                   name="motherTongue"
                   value={formData.motherTongue}
                   onChange={handleChange}
-                  placeholder="e.g. Hindi / English"
+                  placeholder={t('fields.placeholderTongue')}
                 />
 
                 <Input
-                  label="Diet Preference"
+                  label={t('fields.diet')}
                   name="diet"
                   type="select"
                   value={formData.diet}
                   onChange={handleChange}
                 >
-                  <option value="VEGETARIAN">Vegetarian</option>
-                  <option value="NON_VEGETARIAN">Non-Vegetarian</option>
-                  <option value="EGGETARIAN">Eggetarian</option>
-                  <option value="VEGAN">Vegan</option>
+                  <option value="VEGETARIAN">{t('options.vegetarian')}</option>
+                  <option value="NON_VEGETARIAN">{t('options.nonVegetarian')}</option>
+                  <option value="EGGETARIAN">{t('options.eggetarian')}</option>
+                  <option value="VEGAN">{t('options.vegan')}</option>
                 </Input>
 
                 <Input
-                  label="Family Type"
+                  label={t('fields.familyType')}
                   name="familyType"
                   type="select"
                   value={formData.familyType}
                   onChange={handleChange}
                 >
-                  <option value="NUCLEAR">Nuclear</option>
-                  <option value="JOINT">Joint</option>
+                  <option value="NUCLEAR">{t('options.nuclear')}</option>
+                  <option value="JOINT">{t('options.joint')}</option>
                 </Input>
 
                 <Input
-                  label="Family Status"
+                  label={t('fields.familyStatus')}
                   name="familyStatus"
                   type="select"
                   value={formData.familyStatus}
                   onChange={handleChange}
                 >
-                  <option value="UPPER_MIDDLE_CLASS">Upper Middle Class</option>
-                  <option value="MIDDLE_CLASS">Middle Class</option>
-                  <option value="RICH">Affluent / Rich</option>
+                  <option value="UPPER_MIDDLE_CLASS">{t('options.upperMiddleClass')}</option>
+                  <option value="MIDDLE_CLASS">{t('options.middleClass')}</option>
+                  <option value="RICH">{t('options.rich')}</option>
                 </Input>
               </div>
 
               <Input
-                label="Hobbies & Interests"
+                label={t('fields.hobbies')}
                 name="hobbies"
                 value={formData.hobbies}
                 onChange={handleChange}
-                placeholder="e.g. Traveling, Fitness, Reading, Cooking"
+                  placeholder={t('fields.placeholderHobbies')}
               />
             </div>
           )}
@@ -578,14 +567,14 @@ export default function ProfileCreate() {
                   <Heart size={20} />
                 </div>
                 <div>
-                  <h2 className="step-title">Step 4: Partner Preferences</h2>
-                  <p className="step-subtitle">Tell us what you are looking for in a prospective partner.</p>
+                  <h2 className="step-title">{t('profileCreate.step4')}</h2>
+                  <p className="step-subtitle">{t('profileCreate.step4Desc')}</p>
                 </div>
               </div>
 
               <div className="form-grid">
                 <Input
-                  label="Min Preferred Age"
+                  label={t('fields.minAge')}
                   name="ageMin"
                   type="number"
                   value={formData.ageMin}
@@ -593,7 +582,7 @@ export default function ProfileCreate() {
                 />
 
                 <Input
-                  label="Max Preferred Age"
+                  label={t('fields.maxAge')}
                   name="ageMax"
                   type="number"
                   value={formData.ageMax}
@@ -601,29 +590,29 @@ export default function ProfileCreate() {
                 />
 
                 <Input
-                  label="Preferred Education"
+                  label={t('fields.preferredEducation')}
                   name="partnerEducation"
                   value={formData.partnerEducation}
                   onChange={handleChange}
-                  placeholder="e.g. Bachelor's / Master's / Any"
+                  placeholder={t('fields.placeholderPartnerEducation')}
                 />
 
                 <Input
-                  label="Preferred Location"
+                  label={t('fields.preferredLocation')}
                   name="partnerLocation"
                   value={formData.partnerLocation}
                   onChange={handleChange}
-                  placeholder="e.g. Delhi NCR / Open to Relocate"
+                  placeholder={t('fields.placeholderPartnerLocation')}
                 />
               </div>
 
               <Input
-                label="Expectations From Partner (Optional)"
+                label={`${t('fields.expectations')} ${t('fields.optional')}`}
                 name="expectations"
                 type="textarea"
                 value={formData.expectations}
                 onChange={handleChange}
-                placeholder="What qualities or lifestyle values are most important to you in your partner?"
+                placeholder={t('fields.placeholderExpectations')}
                 rows="3"
               />
             </div>
@@ -633,17 +622,17 @@ export default function ProfileCreate() {
           <div className="profile-create-controls">
             {currentStep > 0 ? (
               <Button variant="outline" onClick={handlePrev} disabled={loading} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <ArrowLeft size={16} /> Back
+                <ArrowLeft size={16} /> {t('common.back')}
               </Button>
             ) : <div />}
 
             <div className="step-counter-text">
-              Step {currentStep + 1} of {STEP_LABELS.length}
+              {t('profileCreate.stepCount').replace('{{current}}', currentStep + 1).replace('{{total}}', stepLabels.length)}
             </div>
 
-            {currentStep < STEP_LABELS.length - 1 ? (
+            {currentStep < stepLabels.length - 1 ? (
               <Button variant="primary" onClick={handleNext} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                Next: {STEP_LABELS[currentStep + 1]} <ArrowRight size={16} />
+                {t('profileCreate.next').replace('{{step}}', stepLabels[currentStep + 1])} <ArrowRight size={16} />
               </Button>
             ) : (
               <Button
@@ -652,7 +641,7 @@ export default function ProfileCreate() {
                 loading={loading}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '0.75rem 1.75rem' }}
               >
-                Complete Profile & Proceed <Check size={18} />
+                {t('profileCreate.completeProceed')} <Check size={18} />
               </Button>
             )}
           </div>

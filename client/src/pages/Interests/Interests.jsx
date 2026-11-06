@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getReceivedInterests, getSentInterests, acceptInterest, rejectInterest } from '../../services/interestService';
 import Layout from '../../components/layout/Layout';
 import Loader from '../../components/common/Loader';
@@ -18,6 +19,7 @@ function EmptyState({ icon, title, description }) {
 
 export default function Interests() {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const [activeTab, setActiveTab] = useState('received');
   const [receivedList, setReceivedList] = useState([]);
   const [sentList, setSentList] = useState([]);
@@ -43,14 +45,14 @@ export default function Interests() {
         }
       } catch (err) {
         console.error('Failed to load interests:', err);
-        setError('Failed to fetch interests');
+        setError('interests.loadFailed');
       } finally {
         setLoading(false);
       }
     }
 
     loadInterests();
-  }, []);
+  }, [t]);
 
   const handleAccept = async (interestId) => {
     try {
@@ -60,7 +62,7 @@ export default function Interests() {
       );
     } catch (err) {
       console.error('Failed to accept interest:', err);
-      alert(err.response?.data?.message || 'Failed to accept interest');
+      alert(t('interests.acceptFailed'));
     }
   };
 
@@ -72,7 +74,7 @@ export default function Interests() {
       );
     } catch (err) {
       console.error('Failed to reject interest:', err);
-      alert(err.response?.data?.message || 'Failed to reject interest');
+      alert(t('interests.rejectFailed'));
     }
   };
 
@@ -82,8 +84,8 @@ export default function Interests() {
         <div className="container">
           {/* Page Header */}
           <div className="interests-header animate-fadeInUp">
-            <h1 className="interests-title">Interests</h1>
-            <p className="interests-subtitle">Manage your received and sent interests</p>
+            <h1 className="interests-title">{t('interests.title')}</h1>
+            <p className="interests-subtitle">{t('interests.subtitle')}</p>
           </div>
 
           {/* Tabs */}
@@ -92,20 +94,20 @@ export default function Interests() {
               className={`tab-item ${activeTab === 'received' ? 'active' : ''}`}
               onClick={() => setActiveTab('received')}
             >
-              Received <span className="tab-badge">{receivedList.length}</span>
+              {t('interests.received')} <span className="tab-badge">{receivedList.length}</span>
             </button>
             <button
               className={`tab-item ${activeTab === 'sent' ? 'active' : ''}`}
               onClick={() => setActiveTab('sent')}
             >
-              Sent <span className="tab-badge">{sentList.length}</span>
+              {t('interests.sent')} <span className="tab-badge">{sentList.length}</span>
             </button>
           </div>
 
           {loading ? (
-            <Loader message="Loading interests..." />
+            <Loader text={t('interests.loading')} />
           ) : error ? (
-            <div className="alert alert-danger">{error}</div>
+            <div className="alert alert-danger">{t(error)}</div>
           ) : (
             <>
               {/* Received Tab */}
@@ -114,17 +116,17 @@ export default function Interests() {
                   {receivedList.length === 0 ? (
                     <EmptyState
                       icon={<Mail size={44} color="var(--color-primary)" />}
-                      title="No Interests Received"
-                      description="You haven't received any interests yet. Complete your profile to attract more matches."
+                      title={t('interests.noReceivedTitle')}
+                      description={t('interests.noReceivedDesc')}
                     />
                   ) : (
                     <div className="interests-grid">
                       {receivedList.map((interest) => {
                         const senderProfile = interest.sender?.profile;
-                        const name = senderProfile?.fullName || 'Candidate';
+                        const name = senderProfile?.fullName || t('interests.candidate');
                         const initials = name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
-                        const city = senderProfile?.city || 'Location not specified';
-                        const dateStr = new Date(interest.createdAt).toLocaleDateString();
+                        const city = senderProfile?.city || t('common.notSpecified');
+                        const dateStr = new Date(interest.createdAt).toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-IN');
 
                         return (
                           <div className="interest-card glass-card" key={interest.id}>
@@ -153,15 +155,15 @@ export default function Interests() {
                               {interest.status === 'PENDING' ? (
                                 <>
                                   <button className="btn btn-success btn-sm" onClick={() => handleAccept(interest.id)}>
-                                    <Check size={14} style={{ marginRight: '4px' }} /> Accept
+                                    <Check size={14} style={{ marginRight: '4px' }} /> {t('dashboard.accept')}
                                   </button>
                                   <button className="btn btn-danger btn-sm" onClick={() => handleReject(interest.id)}>
-                                    <X size={14} style={{ marginRight: '4px' }} /> Reject
+                                    <X size={14} style={{ marginRight: '4px' }} /> {t('dashboard.reject')}
                                   </button>
                                 </>
                               ) : (
                                 <span className={`badge badge-${interest.status === 'ACCEPTED' ? 'accepted' : 'rejected'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                  {interest.status === 'ACCEPTED' ? <><Check size={13} /> Accepted</> : <><X size={13} /> Rejected</>}
+                                  {interest.status === 'ACCEPTED' ? <><Check size={13} /> {t('common.accepted')}</> : <><X size={13} /> {t('common.rejected')}</>}
                                 </span>
                               )}
                             </div>
@@ -179,17 +181,17 @@ export default function Interests() {
                   {sentList.length === 0 ? (
                     <EmptyState
                       icon={<Send size={44} color="var(--color-primary)" />}
-                      title="No Interests Sent"
-                      description="You haven't sent any interests yet. Browse profiles and send an interest to connect."
+                      title={t('interests.noSentTitle')}
+                      description={t('interests.noSentDesc')}
                     />
                   ) : (
                     <div className="interests-grid">
                       {sentList.map((interest) => {
                         const receiverProfile = interest.receiver?.profile;
-                        const name = receiverProfile?.fullName || 'Candidate';
+                        const name = receiverProfile?.fullName || t('interests.candidate');
                         const initials = name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
-                        const city = receiverProfile?.city || 'Location not specified';
-                        const dateStr = new Date(interest.createdAt).toLocaleDateString();
+                        const city = receiverProfile?.city || t('common.notSpecified');
+                        const dateStr = new Date(interest.createdAt).toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-IN');
                         const statusClass = interest.status === 'ACCEPTED' ? 'accepted' : interest.status === 'REJECTED' ? 'rejected' : 'pending';
                         const statusIcon = interest.status === 'ACCEPTED' ? <Check size={13} /> : interest.status === 'REJECTED' ? <X size={13} /> : <Clock size={13} />;
 
@@ -213,7 +215,7 @@ export default function Interests() {
                             </div>
                             <div className="interest-card-actions interest-card-status">
                               <span className={`badge badge-${statusClass} interest-status-badge`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                {statusIcon} {interest.status.charAt(0) + interest.status.slice(1).toLowerCase()}
+                                {statusIcon} {interest.status === 'ACCEPTED' ? t('common.accepted') : interest.status === 'REJECTED' ? t('common.rejected') : t('common.pending')}
                               </span>
                             </div>
                           </div>

@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShieldCheck, Handshake, PhoneCall } from 'lucide-react';
+import { ShieldCheck, Handshake, PhoneCall } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import LanguageToggle from '../../components/layout/LanguageToggle';
+import Navbar from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer';
 import './Landing.css';
 
@@ -49,19 +49,7 @@ export default function Landing() {
 
   return (
     <div className="landing-container">
-      <nav className="landing-nav">
-        <div className="landing-nav-inner">
-          <Link to="/" className="navbar-logo">
-            <span>Pavitra <span className="logo-accent">Milan</span></span>
-          </Link>
-          <div className="landing-nav-links">
-            <LanguageToggle />
-            <Link to="/about" className="landing-nav-link">{t('nav.about')}</Link>
-            <Link to="/login" className="landing-nav-link">{t('nav.login')}</Link>
-            <Link to="/register" className="btn btn-primary btn-sm">{t('nav.register')}</Link>
-          </div>
-        </div>
-      </nav>
+      <Navbar isAuthenticated={false} />
 
       <header className="hero">
         <div className="hero-content container">
@@ -77,15 +65,9 @@ export default function Landing() {
             <Link to="/about" className="btn btn-outline btn-lg">{t('landing.learnMore')}</Link>
           </div>
         </div>
-        <div className="floating-hearts">
-          <div className="heart"><Heart size={28} fill="currentColor" /></div>
-          <div className="heart"><Heart size={20} fill="currentColor" /></div>
-          <div className="heart"><Heart size={36} fill="currentColor" /></div>
-          <div className="heart"><Heart size={24} fill="currentColor" /></div>
-        </div>
       </header>
 
-      <section className="stats-section" ref={statsRef}>
+      {/* <section className="stats-section" ref={statsRef}>
         <div className="container grid grid-4">
           <div className="stat-item">
             <div className="stat-number">{stats.profiles.toLocaleString()}+</div>
@@ -104,7 +86,7 @@ export default function Landing() {
             <div className="stat-label">{t('landing.statsCities')}</div>
           </div>
         </div>
-      </section>
+      </section> */}
 
       <section className="section container">
         <h2 className="section-title">{t('landing.whyTitle')}</h2>
@@ -163,7 +145,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="section container text-center">
+      {/* <section className="section container text-center">
         <h2 className="section-title">{t('landing.successTitle')}</h2>
         <div className="testimonial-container glass-card">
           <div className="quote-mark">"</div>
@@ -171,7 +153,7 @@ export default function Landing() {
           <h4 className="testimonial-author">{testimonials[activeTestimonial].name}</h4>
           <span className="testimonial-location">{testimonials[activeTestimonial].location}</span>
         </div>
-      </section>
+      </section> */}
 
       <section className="cta-section">
         <div className="container text-center">

@@ -1,27 +1,27 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { useUser, useAuth as useClerkAuth, useClerk } from '@clerk/clerk-react';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { firebaseAuth } from '../services/firebase';
 import api, { setAuthTokenGetter } from '../services/api';
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-  const { isLoaded: clerkLoaded, isSignedIn, user: clerkUser } = useUser();
-  const { getToken } = useClerkAuth();
-  const { signOut } = useClerk();
-
-  useEffect(() => {
-    setAuthTokenGetter(getToken);
-    return () => setAuthTokenGetter(null);
-  }, [getToken]);
-
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [authLoaded, setAuthLoaded] = useState(false);
   const [localUser, setLocalUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  /**
-   * Fetch the local user from our backend.
-   * The backend auto-creates a local DB user on first Clerk auth call.
-   */
+  useEffect(() => onAuthStateChanged(firebaseAuth, (user) => {
+    setFirebaseUser(user);
+    setAuthLoaded(true);
+  }), []);
+
+  useEffect(() => {
+    setAuthTokenGetter(async () => firebaseAuth.currentUser?.getIdToken());
+    return () => setAuthTokenGetter(null);
+  }, []);
+
   const fetchLocalUser = useCallback(async () => {
     try {
       const res = await api.get('/auth/me');
@@ -31,89 +31,68 @@ export function AuthProvider({ children }) {
     } catch (err) {
       console.error('Failed to sync user with backend:', err);
       setError(err.code === 'ERR_NETWORK' || err.code === 'ECONNABORTED'
-        ? 'Cannot reach the HaihayaMilan API. Start the server and check VITE_API_URL.'
+        ? 'Cannot reach the Pavitra Milan API. Start the server and check VITE_API_URL.'
         : err.response?.data?.message || 'Could not load your account from the server.');
       setLocalUser(null);
       return null;
     }
   }, []);
 
-  /**
-   * Once Clerk is loaded and the user is signed in, sync them with
-   * our backend (which auto-creates the local DB record if needed).
-   */
   useEffect(() => {
+    if (!authLoaded) return;
+    let cancelled = false;
     const syncUser = async () => {
-      if (!clerkLoaded) return;
-
-      if (!isSignedIn) {
+      if (!firebaseUser) {
         setLocalUser(null);
         setError(null);
         setLoading(false);
         return;
       }
-
       setLoading(true);
       try {
         await fetchLocalUser();
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-
     syncUser();
-  }, [clerkLoaded, isSignedIn, clerkUser?.id, fetchLocalUser]);
+    return () => { cancelled = true; };
+  }, [authLoaded, firebaseUser?.uid, fetchLocalUser]);
 
-  /**
-   * Re-fetch the user from backend.
-   * Call this after profile creation to update isProfileComplete.
-   */
   const refreshUser = useCallback(async () => {
-    if (isSignedIn) {
-      setLoading(true);
-      try {
-        return await fetchLocalUser();
-      } finally {
-        setLoading(false);
-      }
-    }
-    return null;
-  }, [isSignedIn, fetchLocalUser]);
+    if (!firebaseUser) return null;
+    setLoading(true);
+    try { return await fetchLocalUser(); }
+    finally { setLoading(false); }
+  }, [firebaseUser, fetchLocalUser]);
 
   const logout = useCallback(async () => {
     try {
-      await signOut();
+      await signOut(firebaseAuth);
       setLocalUser(null);
-    } catch (err) {
-      console.error('Logout failed:', err);
-    }
-  }, [signOut]);
+    } catch (err) { console.error('Logout failed:', err); }
+  }, []);
 
   const updateUser = useCallback((data) => {
-    setLocalUser((prev) => (prev ? { ...prev, ...data } : prev));
+    setLocalUser((prev) => prev ? { ...prev, ...data } : prev);
   }, []);
-
-  const clearError = useCallback(() => {
-    setError(null);
-  }, []);
-
-  const isAuthenticated = clerkLoaded && isSignedIn && !!localUser;
-  const isProfileComplete = localUser?.isProfileComplete ?? false;
+  const clearError = useCallback(() => setError(null), []);
+  const isAuthenticated = authLoaded && !!firebaseUser && !!localUser;
 
   return (
     <AuthContext.Provider value={{
       user: localUser,
-      clerkUser,
-      loading: !clerkLoaded || loading,
-      isClerkSignedIn: clerkLoaded && !!isSignedIn,
+      firebaseUser,
+      loading: !authLoaded || loading,
+      isFirebaseSignedIn: authLoaded && !!firebaseUser,
       isAuthenticated,
-      isProfileComplete,
+      isProfileComplete: localUser?.isProfileComplete ?? false,
       error,
       logout,
       updateUser,
       refreshUser,
       clearError,
-      getToken,
+      getToken: () => firebaseAuth.currentUser?.getIdToken(),
     }}>
       {children}
     </AuthContext.Provider>
@@ -122,4 +101,3 @@ export function AuthProvider({ children }) {
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);
-

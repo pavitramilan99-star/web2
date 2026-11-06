@@ -13,7 +13,7 @@ const api = axios.create({
 });
 
 /**
- * Attach the Clerk session token supplied by AuthContext to every request.
+ * Attach the Firebase ID token supplied by AuthContext to every request.
  */
 api.interceptors.request.use(async (config) => {
   try {
@@ -31,7 +31,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/me')) {
-      // If a 401 comes back, redirect to login (Clerk will handle re-auth)
+      // If a 401 comes back, send the user to sign in again.
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }

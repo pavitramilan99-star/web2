@@ -2,14 +2,14 @@ import { useLanguage } from '../../context/LanguageContext';
 import './LanguageToggle.css';
 
 export default function LanguageToggle() {
-  const { language, toggleLanguage } = useLanguage();
+  const { language, toggleLanguage, t } = useLanguage();
 
   return (
     <button
       className="lang-toggle"
       onClick={toggleLanguage}
-      aria-label={`Switch to ${language === 'en' ? 'Hindi' : 'English'}`}
-      title={language === 'en' ? 'हिन्दी में बदलें' : 'Switch to English'}
+      aria-label={t(language === 'en' ? 'common.switchToHindi' : 'common.switchToEnglish')}
+      title={t(language === 'en' ? 'common.switchToHindi' : 'common.switchToEnglish')}
     >
       <span className="lang-toggle-track">
         <span className={`lang-toggle-option ${language === 'en' ? 'active' : ''}`}>EN</span>

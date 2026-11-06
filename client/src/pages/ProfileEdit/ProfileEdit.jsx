@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getMyProfile, updateProfile, uploadPhoto } from '../../services/profileService';
 import Layout from '../../components/layout/Layout';
 import Input from '../../components/common/Input';
@@ -9,6 +10,7 @@ import './ProfileEdit.css';
 
 export default function ProfileEdit() {
   const { user, refreshUser } = useAuth();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState('personal');
   const [formData, setFormData] = useState({
     fullName: '',
@@ -65,11 +67,11 @@ export default function ProfileEdit() {
   const [message, setMessage] = useState({ type: '', text: '' });
 
   const tabs = [
-    { id: 'personal', label: 'Personal' },
-    { id: 'education', label: 'Education' },
-    { id: 'family', label: 'Family' },
-    { id: 'lifestyle', label: 'Lifestyle' },
-    { id: 'partner', label: 'Partner Prefs' },
+    { id: 'personal', label: t('fields.personal') },
+    { id: 'education', label: t('fields.education') },
+    { id: 'family', label: t('fields.family') },
+    { id: 'lifestyle', label: t('fields.lifestyle') },
+    { id: 'partner', label: t('fields.partnerPreferences') },
   ];
 
   useEffect(() => {
@@ -132,6 +134,7 @@ export default function ProfileEdit() {
         }
       } catch (err) {
         console.error('Failed to load profile for edit:', err);
+        setMessage({ type: 'danger', text: 'profileEdit.loadFailed' });
       } finally {
         setLoading(false);
       }
@@ -204,13 +207,12 @@ export default function ProfileEdit() {
 
       await updateProfile(payload);
       await refreshUser();
-      setMessage({ type: 'success', text: 'Profile updated successfully!' });
+      setMessage({ type: 'success', text: 'profileEdit.updated' });
     } catch (err) {
       console.error('Failed to update profile:', err);
-      const validationDetails = err.response?.data?.errors?.map((e) => `${e.field}: ${e.message}`).join(', ');
       setMessage({
         type: 'danger',
-        text: validationDetails || err.response?.data?.message || 'Failed to update profile',
+        text: 'profileEdit.updateFailed',
       });
     } finally {
       setSaving(false);
@@ -230,13 +232,13 @@ export default function ProfileEdit() {
       const res = await uploadPhoto(data, 'profile');
       if (res.data?.data?.url) {
         setFormData((prev) => ({ ...prev, profilePhoto: res.data.data.url }));
-        setMessage({ type: 'success', text: 'Profile photo uploaded successfully!' });
+        setMessage({ type: 'success', text: 'profileEdit.photoUploaded' });
       }
     } catch (err) {
       console.error('Failed to upload photo:', err);
       setMessage({
         type: 'danger',
-        text: err.response?.data?.message || 'Photo upload failed. Check Cloudinary settings.',
+        text: 'profileEdit.photoFailed',
       });
     } finally {
       setUploadingPhoto(false);
@@ -246,7 +248,7 @@ export default function ProfileEdit() {
   if (loading) {
     return (
       <Layout isAuthenticated={true} user={user}>
-        <Loader message="Loading profile..." />
+        <Loader text={t('common.loading')} />
       </Layout>
     );
   }
@@ -262,15 +264,15 @@ export default function ProfileEdit() {
     <Layout isAuthenticated={true} user={user}>
       <div className="container section">
         <div className="edit-header">
-          <h1>Edit Profile</h1>
+          <h1>{t('profileEdit.title')}</h1>
           <Button onClick={handleSave} loading={saving}>
-            Save All Changes
+            {t('profileEdit.saveAll')}
           </Button>
         </div>
 
         {message.text && (
           <div className={`alert alert-${message.type}`} style={{ marginBottom: '1.5rem' }}>
-            {message.text}
+            {t(message.text)}
           </div>
         )}
 
@@ -292,13 +294,13 @@ export default function ProfileEdit() {
               <div className="edit-photo-area">
                 <div className="avatar avatar-2xl">
                   {formData.profilePhoto ? (
-                    <img src={formData.profilePhoto} alt="Profile" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                    <img src={formData.profilePhoto} alt={t('fields.profile')} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
                   ) : (
                     initials
                   )}
                 </div>
                 <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-                  {uploadingPhoto ? 'Uploading...' : 'Change Photo'}
+                  {uploadingPhoto ? t('profileEdit.uploading') : t('profileEdit.changePhoto')}
                   <input
                     type="file"
                     accept="image/*"
@@ -309,25 +311,25 @@ export default function ProfileEdit() {
                 </label>
               </div>
               <div className="edit-grid">
-                <Input label="Full Name" name="fullName" value={formData.fullName} onChange={handleChange} />
-                <Input label="WhatsApp Number" name="phone" type="tel" value={formData.phone} onChange={handleChange} placeholder="Include country code, e.g. +91 98765 43210" />
-                <Input label="Gender" name="gender" type="select" value={formData.gender} onChange={handleChange}>
-                  <option value="MALE">Male</option>
-                  <option value="FEMALE">Female</option>
-                  <option value="OTHER">Other</option>
+                <Input label={t('fields.fullName')} name="fullName" value={formData.fullName} onChange={handleChange} />
+                <Input label={t('fields.whatsApp')} name="phone" type="tel" value={formData.phone} onChange={handleChange} placeholder={t('fields.phoneWithCode')} />
+                <Input label={t('fields.gender')} name="gender" type="select" value={formData.gender} onChange={handleChange}>
+                  <option value="MALE">{t('options.male')}</option>
+                  <option value="FEMALE">{t('options.female')}</option>
+                  <option value="OTHER">{t('options.other')}</option>
                 </Input>
-                <Input label="Marital Status" name="maritalStatus" type="select" value={formData.maritalStatus} onChange={handleChange}>
-                  <option value="NEVER_MARRIED">Never Married</option>
-                  <option value="DIVORCED">Divorced</option>
-                  <option value="WIDOWED">Widowed</option>
-                  <option value="AWAITING_DIVORCE">Awaiting Divorce</option>
+                <Input label={t('fields.maritalStatus')} name="maritalStatus" type="select" value={formData.maritalStatus} onChange={handleChange}>
+                  <option value="NEVER_MARRIED">{t('options.neverMarried')}</option>
+                  <option value="DIVORCED">{t('options.divorced')}</option>
+                  <option value="WIDOWED">{t('options.widowed')}</option>
+                  <option value="AWAITING_DIVORCE">{t('options.awaitingDivorce')}</option>
                 </Input>
-                <Input label="Date of Birth" name="dateOfBirth" type="date" value={formData.dateOfBirth} onChange={handleChange} />
-                <Input label="Birth Time" name="birthTime" type="time" value={formData.birthTime} onChange={handleChange} />
-                <Input label="Birth Place" name="birthPlace" value={formData.birthPlace} onChange={handleChange} />
-                <Input label="Height (cm)" name="height" type="number" value={formData.height} onChange={handleChange} />
-                <Input label="Weight (kg)" name="weight" type="number" value={formData.weight} onChange={handleChange} />
-                <Input label="Blood Group" name="bloodGroup" type="select" value={formData.bloodGroup} onChange={handleChange}>
+                <Input label={t('fields.dateOfBirth')} name="dateOfBirth" type="date" value={formData.dateOfBirth} onChange={handleChange} />
+                <Input label={t('fields.birthTime')} name="birthTime" type="time" value={formData.birthTime} onChange={handleChange} />
+                <Input label={t('fields.birthPlace')} name="birthPlace" value={formData.birthPlace} onChange={handleChange} />
+                <Input label={t('fields.height')} name="height" type="number" value={formData.height} onChange={handleChange} />
+                <Input label={t('fields.weight')} name="weight" type="number" value={formData.weight} onChange={handleChange} />
+                <Input label={t('fields.bloodGroup')} name="bloodGroup" type="select" value={formData.bloodGroup} onChange={handleChange}>
                   <option value="A_POSITIVE">A+</option>
                   <option value="A_NEGATIVE">A-</option>
                   <option value="B_POSITIVE">B+</option>
@@ -337,13 +339,13 @@ export default function ProfileEdit() {
                   <option value="AB_POSITIVE">AB+</option>
                   <option value="AB_NEGATIVE">AB-</option>
                 </Input>
-                <Input label="City" name="city" value={formData.city} onChange={handleChange} />
-                <Input label="State" name="state" value={formData.state} onChange={handleChange} />
-                <Input label="Country" name="country" value={formData.country} onChange={handleChange} />
+                <Input label={t('fields.city')} name="city" value={formData.city} onChange={handleChange} />
+                <Input label={t('fields.state')} name="state" value={formData.state} onChange={handleChange} />
+                <Input label={t('fields.country')} name="country" value={formData.country} onChange={handleChange} />
               </div>
-              <Input label="About Me" name="aboutMe" type="textarea" value={formData.aboutMe} onChange={handleChange} rows="4" />
+              <Input label={t('fields.aboutMe')} name="aboutMe" type="textarea" value={formData.aboutMe} onChange={handleChange} rows="4" />
               <Button onClick={handleSave} loading={saving} style={{ marginTop: '1rem' }}>
-                Save Personal Details
+                {t('profileEdit.savePersonal')}
               </Button>
             </>
           )}
@@ -351,27 +353,27 @@ export default function ProfileEdit() {
           {activeTab === 'education' && (
             <>
               <div className="edit-grid">
-                <Input label="Highest Qualification" name="highestQualification" type="select" value={formData.highestQualification} onChange={handleChange}>
-                  <option value="HIGH_SCHOOL">High School</option>
-                  <option value="DIPLOMA">Diploma</option>
-                  <option value="BACHELORS">Bachelor's</option>
-                  <option value="MASTERS">Master's</option>
-                  <option value="DOCTORATE">PhD / Doctorate</option>
+                <Input label={t('fields.highestQualification')} name="highestQualification" type="select" value={formData.highestQualification} onChange={handleChange}>
+                  <option value="HIGH_SCHOOL">{t('options.highSchool')}</option>
+                  <option value="DIPLOMA">{t('options.diploma')}</option>
+                  <option value="BACHELORS">{t('options.bachelors')}</option>
+                  <option value="MASTERS">{t('options.masters')}</option>
+                  <option value="DOCTORATE">{t('options.doctorate')}</option>
                 </Input>
-                <Input label="College / University" name="college" value={formData.college} onChange={handleChange} />
-                <Input label="Occupation" name="occupation" value={formData.occupation} onChange={handleChange} />
-                <Input label="Company" name="companyName" value={formData.companyName} onChange={handleChange} />
-                <Input label="Annual Income" name="annualIncome" type="select" value={formData.annualIncome} onChange={handleChange}>
-                  <option value="BELOW_3_LAKH">Below ₹3L</option>
-                  <option value="3_5_LAKH">₹3L - 5L</option>
-                  <option value="5_10_LAKH">₹5L - 10L</option>
-                  <option value="10_20_LAKH">₹10L - 20L</option>
-                  <option value="ABOVE_20_LAKH">Above ₹20L</option>
+                <Input label={t('fields.college')} name="college" value={formData.college} onChange={handleChange} />
+                <Input label={t('fields.occupation')} name="occupation" value={formData.occupation} onChange={handleChange} />
+                <Input label={t('fields.company')} name="companyName" value={formData.companyName} onChange={handleChange} />
+                <Input label={t('fields.annualIncome')} name="annualIncome" type="select" value={formData.annualIncome} onChange={handleChange}>
+                  <option value="BELOW_3_LAKH">{t('options.below3')}</option>
+                  <option value="3_5_LAKH">{t('options.3to5')}</option>
+                  <option value="5_10_LAKH">{t('options.5to10')}</option>
+                  <option value="10_20_LAKH">{t('options.10to20')}</option>
+                  <option value="ABOVE_20_LAKH">{t('options.above20')}</option>
                 </Input>
-                <Input label="Work Location" name="workLocation" value={formData.workLocation} onChange={handleChange} />
+                <Input label={t('fields.workLocation')} name="workLocation" value={formData.workLocation} onChange={handleChange} />
               </div>
               <Button onClick={handleSave} loading={saving} style={{ marginTop: '1rem' }}>
-                Save Education Details
+                {t('profileEdit.saveEducation')}
               </Button>
             </>
           )}
@@ -379,33 +381,33 @@ export default function ProfileEdit() {
           {activeTab === 'family' && (
             <>
               <div className="edit-grid">
-                <Input label="Father's Name" name="fatherName" value={formData.fatherName} onChange={handleChange} />
-                <Input label="Father's Occupation" name="fatherOccupation" value={formData.fatherOccupation} onChange={handleChange} />
-                <Input label="Mother's Name" name="motherName" value={formData.motherName} onChange={handleChange} />
-                <Input label="Mother's Occupation" name="motherOccupation" value={formData.motherOccupation} onChange={handleChange} />
-                <Input label="Brothers" name="brothers" type="number" value={formData.brothers} onChange={handleChange} />
-                <Input label="Sisters" name="sisters" type="number" value={formData.sisters} onChange={handleChange} />
-                <Input label="Family Type" name="familyType" type="select" value={formData.familyType} onChange={handleChange}>
-                  <option value="NUCLEAR">Nuclear</option>
-                  <option value="JOINT">Joint</option>
+                <Input label={t('fields.fatherName')} name="fatherName" value={formData.fatherName} onChange={handleChange} />
+                <Input label={t('fields.fatherOccupation')} name="fatherOccupation" value={formData.fatherOccupation} onChange={handleChange} />
+                <Input label={t('fields.motherName')} name="motherName" value={formData.motherName} onChange={handleChange} />
+                <Input label={t('fields.motherOccupation')} name="motherOccupation" value={formData.motherOccupation} onChange={handleChange} />
+                <Input label={t('fields.brothers')} name="brothers" type="number" value={formData.brothers} onChange={handleChange} />
+                <Input label={t('fields.sisters')} name="sisters" type="number" value={formData.sisters} onChange={handleChange} />
+                <Input label={t('fields.familyType')} name="familyType" type="select" value={formData.familyType} onChange={handleChange}>
+                  <option value="NUCLEAR">{t('options.nuclear')}</option>
+                  <option value="JOINT">{t('options.joint')}</option>
                 </Input>
-                <Input label="Family Status" name="familyStatus" type="select" value={formData.familyStatus} onChange={handleChange}>
-                  <option value="MIDDLE_CLASS">Middle Class</option>
-                  <option value="UPPER_MIDDLE_CLASS">Upper Middle Class</option>
-                  <option value="RICH">Rich</option>
+                <Input label={t('fields.familyStatus')} name="familyStatus" type="select" value={formData.familyStatus} onChange={handleChange}>
+                  <option value="MIDDLE_CLASS">{t('options.middleClass')}</option>
+                  <option value="UPPER_MIDDLE_CLASS">{t('options.upperMiddleClass')}</option>
+                  <option value="RICH">{t('options.rich')}</option>
                 </Input>
-                <Input label="Religion" name="religion" value={formData.religion} onChange={handleChange} />
-                <Input label="Caste" name="caste" value={formData.caste} onChange={handleChange} />
-                <Input label="Gotra" name="gotra" value={formData.gotra} onChange={handleChange} />
-                <Input label="Manglik Status" name="manglikStatus" type="select" value={formData.manglikStatus} onChange={handleChange}>
-                  <option value="NO">No</option>
-                  <option value="YES">Yes</option>
-                  <option value="DONT_KNOW">Don't Know</option>
+                <Input label={t('fields.religion')} name="religion" value={formData.religion} onChange={handleChange} />
+                <Input label={t('fields.caste')} name="caste" value={formData.caste} onChange={handleChange} />
+                <Input label={t('profileLabels.gotra')} name="gotra" value={formData.gotra} onChange={handleChange} />
+                <Input label={t('fields.manglik')} name="manglikStatus" type="select" value={formData.manglikStatus} onChange={handleChange}>
+                  <option value="NO">{t('options.no')}</option>
+                  <option value="YES">{t('options.yes')}</option>
+                  <option value="DONT_KNOW">{t('options.dontKnow')}</option>
                 </Input>
-                <Input label="Mother Tongue" name="motherTongue" value={formData.motherTongue} onChange={handleChange} />
+                <Input label={t('fields.motherTongue')} name="motherTongue" value={formData.motherTongue} onChange={handleChange} />
               </div>
               <Button onClick={handleSave} loading={saving} style={{ marginTop: '1rem' }}>
-                Save Family Details
+                {t('profileEdit.saveFamily')}
               </Button>
             </>
           )}
@@ -413,26 +415,26 @@ export default function ProfileEdit() {
           {activeTab === 'lifestyle' && (
             <>
               <div className="edit-grid">
-                <Input label="Diet" name="diet" type="select" value={formData.diet} onChange={handleChange}>
-                  <option value="VEGETARIAN">Vegetarian</option>
-                  <option value="NON_VEGETARIAN">Non-Vegetarian</option>
-                  <option value="EGGETARIAN">Eggetarian</option>
-                  <option value="VEGAN">Vegan</option>
+                <Input label={t('fields.diet')} name="diet" type="select" value={formData.diet} onChange={handleChange}>
+                  <option value="VEGETARIAN">{t('options.vegetarian')}</option>
+                  <option value="NON_VEGETARIAN">{t('options.nonVegetarian')}</option>
+                  <option value="EGGETARIAN">{t('options.eggetarian')}</option>
+                  <option value="VEGAN">{t('options.vegan')}</option>
                 </Input>
-                <Input label="Smoking" name="smoking" type="select" value={formData.smoking} onChange={handleChange}>
-                  <option value="No">No</option>
-                  <option value="Yes">Yes</option>
-                  <option value="Occasionally">Occasionally</option>
+                <Input label={t('fields.smoking')} name="smoking" type="select" value={formData.smoking} onChange={handleChange}>
+                  <option value="No">{t('options.no')}</option>
+                  <option value="Yes">{t('options.yes')}</option>
+                  <option value="Occasionally">{t('options.occasionally')}</option>
                 </Input>
-                <Input label="Drinking" name="drinking" type="select" value={formData.drinking} onChange={handleChange}>
-                  <option value="No">No</option>
-                  <option value="Yes">Yes</option>
-                  <option value="Occasionally">Occasionally</option>
+                <Input label={t('fields.drinking')} name="drinking" type="select" value={formData.drinking} onChange={handleChange}>
+                  <option value="No">{t('options.no')}</option>
+                  <option value="Yes">{t('options.yes')}</option>
+                  <option value="Occasionally">{t('options.occasionally')}</option>
                 </Input>
               </div>
-              <Input label="Hobbies" name="hobbies" type="textarea" value={formData.hobbies} onChange={handleChange} rows="3" />
+              <Input label={t('fields.hobbies')} name="hobbies" type="textarea" value={formData.hobbies} onChange={handleChange} rows="3" />
               <Button onClick={handleSave} loading={saving} style={{ marginTop: '1rem' }}>
-                Save Lifestyle Details
+                {t('profileEdit.saveLifestyle')}
               </Button>
             </>
           )}
@@ -440,16 +442,16 @@ export default function ProfileEdit() {
           {activeTab === 'partner' && (
             <>
               <div className="edit-grid">
-                <Input label="Min Age" name="ageMin" type="number" value={formData.ageMin} onChange={handleChange} />
-                <Input label="Max Age" name="ageMax" type="number" value={formData.ageMax} onChange={handleChange} />
-                <Input label="Min Height (cm)" name="heightMin" type="number" value={formData.heightMin} onChange={handleChange} />
-                <Input label="Max Height (cm)" name="heightMax" type="number" value={formData.heightMax} onChange={handleChange} />
-                <Input label="Preferred Education" name="partnerEducation" value={formData.partnerEducation} onChange={handleChange} />
-                <Input label="Preferred Occupation" name="partnerOccupation" value={formData.partnerOccupation} onChange={handleChange} />
-                <Input label="Preferred Location" name="partnerLocation" value={formData.partnerLocation} onChange={handleChange} />
+                <Input label={t('fields.minAge')} name="ageMin" type="number" value={formData.ageMin} onChange={handleChange} />
+                <Input label={t('fields.maxAge')} name="ageMax" type="number" value={formData.ageMax} onChange={handleChange} />
+                <Input label={t('fields.minHeight')} name="heightMin" type="number" value={formData.heightMin} onChange={handleChange} />
+                <Input label={t('fields.maxHeight')} name="heightMax" type="number" value={formData.heightMax} onChange={handleChange} />
+                <Input label={t('fields.preferredEducation')} name="partnerEducation" value={formData.partnerEducation} onChange={handleChange} />
+                <Input label={t('fields.partnerOccupation')} name="partnerOccupation" value={formData.partnerOccupation} onChange={handleChange} />
+                <Input label={t('fields.preferredLocation')} name="partnerLocation" value={formData.partnerLocation} onChange={handleChange} />
               </div>
               <Button onClick={handleSave} loading={saving} style={{ marginTop: '1rem' }}>
-                Save Partner Preferences
+                {t('profileEdit.savePartner')}
               </Button>
             </>
           )}

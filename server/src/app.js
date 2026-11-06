@@ -1,7 +1,6 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { clerkMiddleware } from '@clerk/express';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import errorHandler from './middleware/errorHandler.js';
 
@@ -42,7 +41,7 @@ app.use(express.urlencoded({ extended: true }));
 // Rate limiting for all API routes
 app.use('/api', apiLimiter);
 
-// Health check (before Clerk middleware — always accessible)
+// Health check is always accessible.
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
@@ -50,10 +49,6 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
-
-// Clerk middleware — parses auth headers on every request
-app.use(clerkMiddleware());
-console.log('✅ Clerk middleware initialized');
 
 // Routes
 app.use('/api/auth', authRoutes);

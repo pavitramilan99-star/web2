@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { useLanguage } from './context/LanguageContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { FullPageLoader } from './components/common/Loader';
 
@@ -24,17 +25,18 @@ import NotFound from './pages/NotFound/NotFound';
  * If authenticated but profile is not complete, redirects to /profile/create.
  */
 function ProtectedRoute({ children, allowIncompleteProfile = false }) {
-  const { isAuthenticated, isClerkSignedIn, isProfileComplete, loading, error, refreshUser, logout } = useAuth();
+  const { t } = useLanguage();
+  const { isAuthenticated, isFirebaseSignedIn, isProfileComplete, loading, refreshUser, logout } = useAuth();
   if (loading) return <FullPageLoader />;
-  if (!isClerkSignedIn) return <Navigate to="/login" replace />;
+  if (!isFirebaseSignedIn) return <Navigate to="/login" replace />;
   if (!isAuthenticated) {
     return (
       <main className="container section" role="alert" style={{ maxWidth: '640px', textAlign: 'center' }}>
-        <h1>We couldn’t connect to your account</h1>
-        <p className="text-secondary">{error || 'Your Clerk session is active, but the application server did not return your account.'}</p>
+        <h1>{t('system.connectionErrorTitle')}</h1>
+        <p className="text-secondary">{t('system.connectionErrorDescription')}</p>
         <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', marginTop: '1.5rem' }}>
-          <button className="btn btn-primary" onClick={refreshUser}>Retry connection</button>
-          <button className="btn btn-outline" onClick={logout}>Sign out</button>
+          <button className="btn btn-primary" onClick={refreshUser}>{t('system.retry')}</button>
+          <button className="btn btn-outline" onClick={logout}>{t('nav.logout')}</button>
         </div>
       </main>
     );
@@ -49,9 +51,9 @@ function ProtectedRoute({ children, allowIncompleteProfile = false }) {
  * Redirect authenticated users away from auth pages (login/register).
  */
 function AuthRoute({ children }) {
-  const { isAuthenticated, isClerkSignedIn, isProfileComplete, loading } = useAuth();
+  const { isAuthenticated, isFirebaseSignedIn, isProfileComplete, loading } = useAuth();
   if (loading) return <FullPageLoader />;
-  if (isClerkSignedIn) {
+  if (isFirebaseSignedIn) {
     return <Navigate to={isAuthenticated && !isProfileComplete ? '/profile/create' : '/dashboard'} replace />;
   }
   return children;

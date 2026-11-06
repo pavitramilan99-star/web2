@@ -1,4 +1,5 @@
 import { MapPin, Briefcase, GraduationCap, Phone, Lock, Check, X, Clock } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 import './ProfileCard.css';
 
 function calculateAge(dateOfBirth) {
@@ -15,7 +16,9 @@ function calculateAge(dateOfBirth) {
 }
 
 export default function ProfileCard({ profile, onViewProfile, onSendInterest, onAccept, onReject, showActions = false, showContact = false, variant = 'default', isInterestSent = false }) {
-  const initials = profile.fullName ? profile.fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : '?';
+  const { t } = useLanguage();
+  const displayName = profile.fullName || t('common.member');
+  const initials = displayName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
   const age = profile.age || calculateAge(profile.dateOfBirth);
   const requestSent = isInterestSent || profile.isInterestSent;
 
@@ -23,18 +26,18 @@ export default function ProfileCard({ profile, onViewProfile, onSendInterest, on
     <div className="profile-card" onClick={() => onViewProfile && onViewProfile(profile.id)}>
       <div className="profile-card-photo">
         {profile.profilePhoto ? (
-          <img src={profile.profilePhoto} alt={profile.fullName} />
+          <img src={profile.profilePhoto} alt={displayName} />
         ) : (
           <span>{initials}</span>
         )}
         <div className="profile-card-badges">
-          {profile.isVerified && <span className="badge badge-verified">Verified</span>}
-          {profile.isOnline && <span className="badge badge-online">Online</span>}
+          {profile.isVerified && <span className="badge badge-verified">{t('common.verified')}</span>}
+          {profile.isOnline && <span className="badge badge-online">{t('common.online')}</span>}
         </div>
       </div>
       <div className="profile-card-body">
         <div className="profile-card-name">
-          {profile.fullName}{age ? `, ${age}` : ''}
+          {displayName}{age ? `, ${age}` : ''}
         </div>
         {profile.city && (
           <p className="profile-card-info">
@@ -61,27 +64,27 @@ export default function ProfileCard({ profile, onViewProfile, onSendInterest, on
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
-              aria-label={`Contact ${profile.fullName} on WhatsApp`}
+              aria-label={t('common.contactOnWhatsApp').replace('{{name}}', displayName)}
             >
               <Phone size={14} className="icon-inline" /> WhatsApp: {profile.phone}
             </a>
           ) : (
-            <p><Phone size={14} className="icon-inline" /> WhatsApp number not provided</p>
+            <p><Phone size={14} className="icon-inline" /> {t('common.whatsAppMissing')}</p>
           )}
         </div>
       ) : showContact && !profile.isMatched ? (
         <div className="profile-card-contact">
-          <p className="contact-hidden"><Lock size={14} className="icon-inline" /> Contact shown after interest is accepted</p>
+          <p className="contact-hidden"><Lock size={14} className="icon-inline" /> {t('common.contactAfterAccept')}</p>
         </div>
       ) : null}
 
       {showActions && variant === 'received' && (
         <div className="profile-card-footer">
           <button className="btn btn-success btn-sm" onClick={(e) => { e.stopPropagation(); onAccept && onAccept(profile.id); }}>
-            <Check size={14} style={{ marginRight: '4px' }} /> Accept
+            <Check size={14} style={{ marginRight: '4px' }} /> {t('dashboard.accept')}
           </button>
           <button className="btn btn-danger btn-sm" onClick={(e) => { e.stopPropagation(); onReject && onReject(profile.id); }}>
-            <X size={14} style={{ marginRight: '4px' }} /> Reject
+            <X size={14} style={{ marginRight: '4px' }} /> {t('dashboard.reject')}
           </button>
         </div>
       )}
@@ -100,12 +103,12 @@ export default function ProfileCard({ profile, onViewProfile, onSendInterest, on
             style={requestSent ? { opacity: 0.8, cursor: 'not-allowed', display: 'inline-flex', alignItems: 'center', gap: '4px' } : {}}
           >
             {requestSent ? (
-              <><Check size={14} /> Request Sent</>
+              <><Check size={14} /> {t('common.requestSent')}</>
             ) : (
-              'Send Interest'
+              t('common.sendInterest')
             )}
           </button>
-          <button className="btn btn-outline btn-sm" onClick={(e) => { e.stopPropagation(); onViewProfile && onViewProfile(profile.id); }}>View Profile</button>
+          <button className="btn btn-outline btn-sm" onClick={(e) => { e.stopPropagation(); onViewProfile && onViewProfile(profile.id); }}>{t('common.viewProfile')}</button>
         </div>
       )}
 
@@ -113,11 +116,11 @@ export default function ProfileCard({ profile, onViewProfile, onSendInterest, on
         <div className="profile-card-footer">
           <span className={`badge badge-${profile.status === 'ACCEPTED' ? 'accepted' : profile.status === 'REJECTED' ? 'rejected' : 'pending'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             {profile.status === 'ACCEPTED' ? (
-              <><Check size={13} /> Accepted</>
+              <><Check size={13} /> {t('common.accepted')}</>
             ) : profile.status === 'REJECTED' ? (
-              <><X size={13} /> Rejected</>
+              <><X size={13} /> {t('common.rejected')}</>
             ) : (
-              <><Clock size={13} /> Pending</>
+              <><Clock size={13} /> {t('common.pending')}</>
             )}
           </span>
         </div>

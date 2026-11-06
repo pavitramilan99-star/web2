@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { searchProfiles } from '../../services/profileService';
 import { getSentInterests, sendInterest } from '../../services/interestService';
 import Layout from '../../components/layout/Layout';
@@ -21,6 +22,7 @@ const defaultFilters = {
 export default function SearchProfiles() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [filters, setFilters] = useState(defaultFilters);
   const [appliedFilters, setAppliedFilters] = useState(defaultFilters);
   const [sortBy, setSortBy] = useState('newest');
@@ -61,7 +63,7 @@ export default function SearchProfiles() {
       } catch (err) {
         if (!active) return;
         console.error('Failed to browse profiles:', err);
-        setError(err.response?.data?.message || 'Could not load profiles. Please try again.');
+        setError('search.loadFailed');
       } finally {
         if (active) setLoading(false);
       }
@@ -69,7 +71,7 @@ export default function SearchProfiles() {
 
     loadProfiles();
     return () => { active = false; };
-  }, [appliedFilters, page, sortBy]);
+  }, [appliedFilters, page, sortBy, t]);
 
   const updateFilter = (event) => {
     const { name, value } = event.target;
@@ -98,7 +100,7 @@ export default function SearchProfiles() {
         setSentInterests((current) => ({ ...current, [targetId]: true }));
         return;
       }
-      alert(err.response?.data?.message || 'Failed to send interest request');
+      alert(t('search.sendInterestFailed'));
     }
   };
 
@@ -108,73 +110,73 @@ export default function SearchProfiles() {
         <div className="container section">
           <header className="browse-profiles-heading">
             <div>
-              <h1>Browse Profiles</h1>
-              <p className="text-secondary">Explore recommended profiles and narrow the list with filters.</p>
+              <h1>{t('search.title')}</h1>
+              <p className="text-secondary">{t('search.intro')}</p>
             </div>
           </header>
 
           <form className="browse-filters card" onSubmit={applyFilters}>
             <div className="browse-filters-title">
-              <h2><SlidersHorizontal size={18} /> Filters</h2>
+              <h2><SlidersHorizontal size={18} /> {t('search.filters')}</h2>
               <label className="browse-sort">
-                <span>Sort by</span>
+                <span>{t('search.sortBy')}</span>
                 <select className="input-field" value={sortBy} onChange={(event) => { setPage(1); setSortBy(event.target.value); }}>
-                  <option value="newest">Recently joined</option>
-                  <option value="ageAsc">Age: youngest first</option>
-                  <option value="ageDesc">Age: oldest first</option>
-                  <option value="nameAsc">Name: A–Z</option>
+                  <option value="newest">{t('search.newest')}</option>
+                  <option value="ageAsc">{t('search.youngest')}</option>
+                  <option value="ageDesc">{t('search.oldest')}</option>
+                  <option value="nameAsc">{t('search.nameSort')}</option>
                 </select>
               </label>
             </div>
 
             <div className="browse-filter-grid">
               <label className="browse-filter-field">
-                <span>Minimum age</span>
+                <span>{t('search.minAge')}</span>
                 <input className="input-field" type="number" name="ageMin" min="18" max="100" value={filters.ageMin} onChange={updateFilter} />
               </label>
               <label className="browse-filter-field">
-                <span>Maximum age</span>
+                <span>{t('search.maxAge')}</span>
                 <input className="input-field" type="number" name="ageMax" min="18" max="100" value={filters.ageMax} onChange={updateFilter} />
               </label>
               <label className="browse-filter-field">
-                <span>City</span>
-                <input className="input-field" type="text" name="city" value={filters.city} onChange={updateFilter} placeholder="Any city" />
+                <span>{t('search.city')}</span>
+                <input className="input-field" type="text" name="city" value={filters.city} onChange={updateFilter} placeholder={t('search.anyCity')} />
               </label>
               <label className="browse-filter-field">
-                <span>Religion</span>
-                <input className="input-field" type="text" name="religion" value={filters.religion} onChange={updateFilter} placeholder="Any religion" />
+                <span>{t('search.religion')}</span>
+                <input className="input-field" type="text" name="religion" value={filters.religion} onChange={updateFilter} placeholder={t('search.anyReligion')} />
               </label>
               <label className="browse-filter-field">
-                <span>Marital status</span>
+                <span>{t('search.maritalStatus')}</span>
                 <select className="input-field" name="maritalStatus" value={filters.maritalStatus} onChange={updateFilter}>
-                  <option value="">Any status</option>
-                  <option value="NEVER_MARRIED">Never married</option>
-                  <option value="DIVORCED">Divorced</option>
-                  <option value="WIDOWED">Widowed</option>
-                  <option value="AWAITING_DIVORCE">Awaiting divorce</option>
+                  <option value="">{t('search.anyStatus')}</option>
+                  <option value="NEVER_MARRIED">{t('options.neverMarried')}</option>
+                  <option value="DIVORCED">{t('options.divorced')}</option>
+                  <option value="WIDOWED">{t('options.widowed')}</option>
+                  <option value="AWAITING_DIVORCE">{t('options.awaitingDivorce')}</option>
                 </select>
               </label>
               <label className="browse-filter-field">
-                <span>Education</span>
-                <input className="input-field" type="text" name="education" value={filters.education} onChange={updateFilter} placeholder="Any education" />
+                <span>{t('search.education')}</span>
+                <input className="input-field" type="text" name="education" value={filters.education} onChange={updateFilter} placeholder={t('search.anyEducation')} />
               </label>
             </div>
 
             <div className="browse-filter-actions">
-              <button className="btn btn-primary" type="submit">Apply filters</button>
-              <button className="btn btn-outline" type="button" onClick={resetFilters}><RotateCcw size={15} /> Reset</button>
+              <button className="btn btn-primary" type="submit">{t('search.apply')}</button>
+              <button className="btn btn-outline" type="button" onClick={resetFilters}><RotateCcw size={15} /> {t('search.reset')}</button>
             </div>
           </form>
 
           {loading ? (
-            <Loader message="Loading profiles..." />
+            <Loader text={t('search.loading')} />
           ) : error ? (
             <div className="browse-results-message" role="alert">
-              <p>{error}</p>
-              <button className="btn btn-outline" onClick={() => setAppliedFilters({ ...appliedFilters })}>Try again</button>
+              <p>{t(error)}</p>
+              <button className="btn btn-outline" onClick={() => setAppliedFilters({ ...appliedFilters })}>{t('search.tryAgain')}</button>
             </div>
           ) : profiles.length === 0 ? (
-            <p className="browse-results-message text-secondary">No profiles match these filters. Try widening your selection.</p>
+            <p className="browse-results-message text-secondary">{t('search.noResults')}</p>
           ) : (
             <>
               <div className="browse-profiles-grid">
@@ -193,10 +195,10 @@ export default function SearchProfiles() {
                 })}
               </div>
               {totalPages > 1 && (
-                <nav className="browse-pagination" aria-label="Profile pages">
-                  <button className="btn btn-outline" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</button>
-                  <span>Page {page} of {totalPages}</span>
-                  <button className="btn btn-outline" disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)}>Next</button>
+                <nav className="browse-pagination" aria-label={t('search.profilePages')}>
+                  <button className="btn btn-outline" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>{t('search.previous')}</button>
+                  <span>{t('search.pageCount').replace('{{page}}', page).replace('{{total}}', totalPages)}</span>
+                  <button className="btn btn-outline" disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)}>{t('search.next')}</button>
                 </nav>
               )}
             </>

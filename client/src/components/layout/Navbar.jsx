@@ -32,6 +32,7 @@ export default function Navbar({ isAuthenticated = false, user = null, onLogout 
   ];
 
   const publicLinks = [
+    { to: '/', label: t('nav.home') },
     { to: '/about', label: t('nav.about') },
     { to: '/login', label: t('nav.login') },
     { to: '/register', label: t('nav.register') },

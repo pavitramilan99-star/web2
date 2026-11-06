@@ -1,17 +1,22 @@
-export default function Loader({ size = '', text = '' }) {
+import { useLanguage } from '../../context/LanguageContext';
+
+export default function Loader({ size = '', text = '', message = '' }) {
+  const { t } = useLanguage();
+  const label = text || message || t('common.loading');
   return (
     <div className="flex-center flex-col gap-md" style={{ padding: '2rem' }}>
       <div className={`loader ${size ? `loader-${size}` : ''}`} />
-      {text && <p className="text-muted text-sm">{text}</p>}
+      {label && <p className="text-muted text-sm">{label}</p>}
     </div>
   );
 }
 
-export function FullPageLoader({ text = 'Loading...' }) {
+export function FullPageLoader({ text }) {
+  const { t } = useLanguage();
   return (
     <div className="loader-fullpage">
       <div className="loader loader-lg" />
-      <p className="loader-text">{text}</p>
+      <p className="loader-text">{text || t('common.loading')}</p>
     </div>
   );
 }
