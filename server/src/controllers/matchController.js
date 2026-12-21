@@ -1,4 +1,5 @@
 import prisma from '../config/db.js';
+import { resolveProfilePhotoUrls } from '../services/profilePhotoStorage.js';
 
 export const getMatches = async (req, res, next) => {
   try {
@@ -79,7 +80,7 @@ export const getMatches = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: transformedMatches,
+      data: await resolveProfilePhotoUrls(transformedMatches),
       pagination: {
         page: parseInt(page),
         limit: take,

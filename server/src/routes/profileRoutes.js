@@ -8,6 +8,7 @@ import {
   getRecommendedProfiles,
   searchProfiles,
   uploadPhoto,
+  deleteAdditionalPhoto,
 } from '../controllers/profileController.js';
 import { protect } from '../middleware/auth.js';
 import { validateProfileCreate, validateProfileUpdate } from '../middleware/validate.js';
@@ -16,12 +17,12 @@ const router = Router();
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  limits: { fileSize: 4 * 1024 * 1024 }, // Leave room under Vercel's request body limit.
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
+    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error('Only image files are allowed'), false);
+      cb(new Error('Only JPEG, PNG, and WebP images are allowed'), false);
     }
   },
 });
@@ -34,6 +35,7 @@ router.get('/me', getProfile);
 router.get('/recommendations', getRecommendedProfiles);
 router.get('/search', searchProfiles);
 router.post('/upload-photo', upload.single('photo'), uploadPhoto);
+router.delete('/additional-photos', deleteAdditionalPhoto);
 router.get('/:id', getProfileById);
 
 export default router;

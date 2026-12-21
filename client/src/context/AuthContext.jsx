@@ -1,24 +1,17 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { firebaseAuth } from '../services/firebase';
 import api, { setAuthTokenGetter } from '../services/api';
 
 const AuthContext = createContext();
+const TOKEN_KEY = 'pavitra_milan_session';
 
 export function AuthProvider({ children }) {
-  const [firebaseUser, setFirebaseUser] = useState(null);
-  const [authLoaded, setAuthLoaded] = useState(false);
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [localUser, setLocalUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => onAuthStateChanged(firebaseAuth, (user) => {
-    setFirebaseUser(user);
-    setAuthLoaded(true);
-  }), []);
-
   useEffect(() => {
-    setAuthTokenGetter(async () => firebaseAuth.currentUser?.getIdToken());
+    setAuthTokenGetter(async () => localStorage.getItem(TOKEN_KEY));
     return () => setAuthTokenGetter(null);
   }, []);
 
@@ -29,70 +22,84 @@ export function AuthProvider({ children }) {
       setError(null);
       return res.data.data;
     } catch (err) {
-      console.error('Failed to sync user with backend:', err);
       setError(err.code === 'ERR_NETWORK' || err.code === 'ECONNABORTED'
         ? 'Cannot reach the Pavitra Milan API. Start the server and check VITE_API_URL.'
         : err.response?.data?.message || 'Could not load your account from the server.');
       setLocalUser(null);
+      if (err.response?.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        setToken(null);
+      }
       return null;
     }
   }, []);
 
   useEffect(() => {
-    if (!authLoaded) return;
     let cancelled = false;
     const syncUser = async () => {
-      if (!firebaseUser) {
+      if (!token) {
         setLocalUser(null);
         setError(null);
         setLoading(false);
         return;
       }
       setLoading(true);
-      try {
-        await fetchLocalUser();
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      try { await fetchLocalUser(); }
+      finally { if (!cancelled) setLoading(false); }
     };
     syncUser();
     return () => { cancelled = true; };
-  }, [authLoaded, firebaseUser?.uid, fetchLocalUser]);
+  }, [token, fetchLocalUser]);
 
-  const refreshUser = useCallback(async () => {
-    if (!firebaseUser) return null;
+  const acceptSession = useCallback(async (sessionToken) => {
+    localStorage.setItem(TOKEN_KEY, sessionToken);
+    setToken(sessionToken);
     setLoading(true);
     try { return await fetchLocalUser(); }
     finally { setLoading(false); }
-  }, [firebaseUser, fetchLocalUser]);
+  }, [fetchLocalUser]);
+
+  const refreshUser = useCallback(async () => {
+    if (!token) return null;
+    setLoading(true);
+    try { return await fetchLocalUser(); }
+    finally { setLoading(false); }
+  }, [token, fetchLocalUser]);
+
+  const clearLocalSession = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setLocalUser(null);
+    setError(null);
+  }, []);
 
   const logout = useCallback(async () => {
-    try {
-      await signOut(firebaseAuth);
-      setLocalUser(null);
-    } catch (err) { console.error('Logout failed:', err); }
-  }, []);
+    try { if (localStorage.getItem(TOKEN_KEY)) await api.post('/auth/logout'); }
+    catch (err) { console.error('Logout failed:', err); }
+    finally { clearLocalSession(); }
+  }, [clearLocalSession]);
 
   const updateUser = useCallback((data) => {
     setLocalUser((prev) => prev ? { ...prev, ...data } : prev);
   }, []);
   const clearError = useCallback(() => setError(null), []);
-  const isAuthenticated = authLoaded && !!firebaseUser && !!localUser;
+  const isAuthenticated = !!token && !!localUser;
 
   return (
     <AuthContext.Provider value={{
       user: localUser,
-      firebaseUser,
-      loading: !authLoaded || loading,
-      isFirebaseSignedIn: authLoaded && !!firebaseUser,
+      loading,
+      hasSessionToken: !!token,
       isAuthenticated,
       isProfileComplete: localUser?.isProfileComplete ?? false,
       error,
       logout,
+      clearLocalSession,
       updateUser,
       refreshUser,
       clearError,
-      getToken: () => firebaseAuth.currentUser?.getIdToken(),
+      acceptSession,
+      getToken: () => localStorage.getItem(TOKEN_KEY),
     }}>
       {children}
     </AuthContext.Provider>

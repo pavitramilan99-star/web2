@@ -1,4 +1,5 @@
 import prisma from '../config/db.js';
+import { resolveProfilePhotoUrls } from '../services/profilePhotoStorage.js';
 
 export const sendInterest = async (req, res, next) => {
   try {
@@ -88,7 +89,7 @@ export const sendInterest = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: 'Interest sent successfully',
-      data: interest,
+      data: await resolveProfilePhotoUrls(interest),
     });
   } catch (error) {
     next(error);
@@ -245,7 +246,7 @@ export const getSentInterests = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: interests,
+      data: await resolveProfilePhotoUrls(interests),
       pagination: {
         page: parseInt(page),
         limit: take,
@@ -261,13 +262,17 @@ export const getSentInterests = async (req, res, next) => {
 export const getReceivedInterests = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { page = 1, limit = 20 } = req.query;
+    const { page = 1, limit = 20, status } = req.query;
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const take = parseInt(limit);
+    const where = { receiverId: userId };
+    if (status === 'PENDING' || status === 'ACCEPTED' || status === 'REJECTED') {
+      where.status = status;
+    }
 
     const [interests, total] = await Promise.all([
       prisma.interest.findMany({
-        where: { receiverId: userId },
+        where,
         skip,
         take,
         orderBy: { createdAt: 'desc' },
@@ -289,12 +294,12 @@ export const getReceivedInterests = async (req, res, next) => {
           },
         },
       }),
-      prisma.interest.count({ where: { receiverId: userId } }),
+      prisma.interest.count({ where }),
     ]);
 
     res.status(200).json({
       success: true,
-      data: interests,
+      data: await resolveProfilePhotoUrls(interests),
       pagination: {
         page: parseInt(page),
         limit: take,

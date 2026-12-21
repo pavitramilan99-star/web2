@@ -81,3 +81,16 @@
   font-weight: var(--fw-regular);
   background: transparent;
 }
+
+@media (max-width: 480px) {
+  .profile-card { min-width: 0; border-radius: var(--radius-lg); }
+  .profile-card:hover { transform: none; }
+  .profile-card-photo { height: clamp(160px, 52vw, 210px); }
+  .profile-card-body { padding: 0.875rem 1rem; }
+  .profile-card-name { min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .profile-card-info { min-width: 0; overflow-wrap: anywhere; }
+  .profile-card-info .icon-inline { flex: 0 0 auto; }
+  .profile-card-contact { padding: 0.75rem 1rem; }
+  .profile-card-contact a,
+  .profile-card-contact p { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+}

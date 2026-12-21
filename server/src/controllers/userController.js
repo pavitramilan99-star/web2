@@ -1,4 +1,5 @@
 import prisma from '../config/db.js';
+import { resolveProfilePhotoUrls } from '../services/profilePhotoStorage.js';
 
 export const getMe = async (req, res, next) => {
   try {
@@ -32,7 +33,7 @@ export const getMe = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: user,
+      data: await resolveProfilePhotoUrls(user),
     });
   } catch (error) {
     next(error);

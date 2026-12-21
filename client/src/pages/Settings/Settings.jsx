@@ -1,22 +1,22 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import Layout from '../../components/layout/Layout';
 import Button from '../../components/common/Button';
+import api from '../../services/api';
 import { User, Key, Lock, Bell, AlertTriangle } from 'lucide-react';
 import './Settings.css';
 
 export default function Settings() {
-  const { user, logout } = useAuth();
+  const { user, logout, clearLocalSession } = useAuth();
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState('profile');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [toggles, setToggles] = useState({
     showProfile: true,
-    contactAfterMatch: true,
-    emailNotif: true,
-    interestAlert: true,
-    matchAlert: true,
   });
 
   const sections = [
@@ -28,6 +28,22 @@ export default function Settings() {
   ];
 
   const handleToggle = (key) => setToggles((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const handleDeleteAccount = async () => {
+    if (!window.confirm(t('settings.deleteAccountConfirm'))) return;
+
+    setDeletingAccount(true);
+    setDeleteError('');
+    try {
+      await api.delete('/auth/account');
+      clearLocalSession();
+      navigate('/', { replace: true });
+    } catch {
+      setDeleteError(t('settings.deleteAccountFailed'));
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
 
   const name = user?.profile?.fullName || user?.email?.split('@')[0] || 'User';
   const email = user?.email || '';
@@ -109,8 +125,8 @@ export default function Settings() {
                     <h4>{t('settings.shareContact')}</h4>
                     <p className="text-sm text-muted">{t('settings.shareContactDesc')}</p>
                   </div>
-                  <label className="toggle">
-                    <input type="checkbox" checked={toggles.contactAfterMatch} onChange={() => handleToggle('contactAfterMatch')} />
+                  <label className="toggle" aria-label={t('settings.shareContact')}>
+                    <input type="checkbox" checked disabled readOnly />
                     <span className="toggle-slider" />
                   </label>
                 </div>
@@ -120,33 +136,34 @@ export default function Settings() {
             {activeSection === 'notifications' && (
               <div className="settings-card card">
                 <h2>{t('settings.notifications')}</h2>
+                <p className="text-sm text-muted" style={{ marginBottom: '0.5rem' }}>{t('settings.notificationComingSoon')}</p>
                 <div className="toggle-row">
                   <div>
-                    <h4>{t('settings.emailNotifications')}</h4>
+                    <h4>{t('settings.emailNotifications')} <span className="coming-soon-badge">{t('settings.comingSoon')}</span></h4>
                     <p className="text-sm text-muted">{t('settings.emailNotificationsDesc')}</p>
                   </div>
-                  <label className="toggle">
-                    <input type="checkbox" checked={toggles.emailNotif} onChange={() => handleToggle('emailNotif')} />
+                  <label className="toggle" aria-label={`${t('settings.emailNotifications')}: ${t('settings.comingSoon')}`}>
+                    <input type="checkbox" disabled />
                     <span className="toggle-slider" />
                   </label>
                 </div>
                 <div className="toggle-row">
                   <div>
-                    <h4>{t('settings.interestAlerts')}</h4>
+                    <h4>{t('settings.interestAlerts')} <span className="coming-soon-badge">{t('settings.comingSoon')}</span></h4>
                     <p className="text-sm text-muted">{t('settings.interestAlertsDesc')}</p>
                   </div>
-                  <label className="toggle">
-                    <input type="checkbox" checked={toggles.interestAlert} onChange={() => handleToggle('interestAlert')} />
+                  <label className="toggle" aria-label={`${t('settings.interestAlerts')}: ${t('settings.comingSoon')}`}>
+                    <input type="checkbox" disabled />
                     <span className="toggle-slider" />
                   </label>
                 </div>
                 <div className="toggle-row">
                   <div>
-                    <h4>{t('settings.matchAlerts')}</h4>
+                    <h4>{t('settings.matchAlerts')} <span className="coming-soon-badge">{t('settings.comingSoon')}</span></h4>
                     <p className="text-sm text-muted">{t('settings.matchAlertsDesc')}</p>
                   </div>
-                  <label className="toggle">
-                    <input type="checkbox" checked={toggles.matchAlert} onChange={() => handleToggle('matchAlert')} />
+                  <label className="toggle" aria-label={`${t('settings.matchAlerts')}: ${t('settings.comingSoon')}`}>
+                    <input type="checkbox" disabled />
                     <span className="toggle-slider" />
                   </label>
                 </div>
@@ -164,6 +181,15 @@ export default function Settings() {
                     {t('settings.signOut')}
                   </Button>
                 </div>
+                <hr style={{ margin: '1.5rem 0', borderColor: 'var(--border-color)' }} />
+                <h3>{t('settings.deleteAccount')}</h3>
+                <p className="text-secondary" style={{ margin: '0.75rem 0 1rem' }}>
+                  {t('settings.deleteAccountDescription')}
+                </p>
+                {deleteError && <div className="alert alert-danger" role="alert" style={{ marginBottom: '1rem' }}>{deleteError}</div>}
+                <Button variant="danger" onClick={handleDeleteAccount} loading={deletingAccount}>
+                  {t('settings.deleteAccount')}
+                </Button>
               </div>
             )}
           </div>

@@ -29,7 +29,7 @@ export default function Dashboard() {
         setLoading(true);
         const [matchesRes, interestsRes, sentRes] = await Promise.allSettled([
           getMatches(1, 10),
-          getReceivedInterests(1, 10),
+          getReceivedInterests(1, 50, 'PENDING'),
           getSentInterests(1, 50),
         ]);
 
@@ -70,7 +70,7 @@ export default function Dashboard() {
         }
 
         if (interestsRes.status === 'fulfilled' && interestsRes.value.data?.data) {
-          setInterests(interestsRes.value.data.data);
+          setInterests(interestsRes.value.data.data.filter((interest) => interest.status === 'PENDING'));
         }
       } catch (err) {
         console.error('Failed to load dashboard data:', err);
@@ -301,20 +301,22 @@ export default function Dashboard() {
                             </p>
                             {interest.message && <p className="interest-time">"{interest.message}"</p>}
                           </div>
-                          <div className="interest-actions">
-                            <button
-                              className="btn btn-success btn-sm"
-                              onClick={() => handleAccept(interest.id)}
-                            >
-                              <Check size={14} style={{ marginRight: '4px' }} /> {t('dashboard.accept')}
-                            </button>
-                            <button
-                              className="btn btn-danger btn-sm"
-                              onClick={() => handleReject(interest.id)}
-                            >
-                              <X size={14} style={{ marginRight: '4px' }} /> {t('dashboard.reject')}
-                            </button>
-                          </div>
+                          {interest.status === 'PENDING' && (
+                            <div className="interest-actions">
+                              <button
+                                className="btn btn-success btn-sm"
+                                onClick={() => handleAccept(interest.id)}
+                              >
+                                <Check size={14} style={{ marginRight: '4px' }} /> {t('dashboard.accept')}
+                              </button>
+                              <button
+                                className="btn btn-danger btn-sm"
+                                onClick={() => handleReject(interest.id)}
+                              >
+                                <X size={14} style={{ marginRight: '4px' }} /> {t('dashboard.reject')}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}

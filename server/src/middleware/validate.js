@@ -1,5 +1,35 @@
 import { body, param, query, validationResult } from 'express-validator';
 
+const MINIMUM_PROFILE_AGE_YEARS = 18;
+const PROFILE_AGE_TIME_ZONE = 'Asia/Kolkata';
+
+function isAtLeastMinimumProfileAge(dateOfBirth) {
+  if (typeof dateOfBirth !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
+    return false;
+  }
+
+  const parsedDate = new Date(`${dateOfBirth}T00:00:00.000Z`);
+  if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== dateOfBirth) {
+    return false;
+  }
+
+  const todayParts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: PROFILE_AGE_TIME_ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date()).map(({ type, value }) => [type, value]),
+  );
+  const latestAllowedDate = new Date(Date.UTC(
+    Number(todayParts.year) - MINIMUM_PROFILE_AGE_YEARS,
+    Number(todayParts.month) - 1,
+    Number(todayParts.day),
+  )).toISOString().slice(0, 10);
+
+  return dateOfBirth <= latestAllowedDate;
+}
+
 const handleValidationErrors = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -57,8 +87,13 @@ export const validateProfileCreate = [
     .isIn(['MALE', 'FEMALE', 'OTHER'])
     .withMessage('Gender must be MALE, FEMALE, or OTHER'),
   body('dateOfBirth')
-    .isISO8601()
-    .withMessage('Please provide a valid date of birth'),
+    .isISO8601({ strict: true, strictSeparator: true })
+    .bail()
+    .matches(/^\d{4}-\d{2}-\d{2}$/)
+    .withMessage('Please provide a valid date of birth in YYYY-MM-DD format')
+    .bail()
+    .custom(isAtLeastMinimumProfileAge)
+    .withMessage('You must be at least 18 years old to create a profile'),
   body('maritalStatus')
     .isIn(['NEVER_MARRIED', 'DIVORCED', 'WIDOWED', 'AWAITING_DIVORCE'])
     .withMessage('Invalid marital status'),
@@ -82,6 +117,26 @@ export const validateProfileCreate = [
     .trim()
     .isLength({ max: 100 })
     .withMessage('City must be at most 100 characters'),
+  body('state')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('State must be at most 100 characters'),
+  body('permanentCity')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Permanent city must be at most 100 characters'),
+  body('permanentState')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Permanent state must be at most 100 characters'),
+  body('course')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 150 })
+    .withMessage('Course must be at most 150 characters'),
   body('phone')
     .optional({ values: 'falsy' })
     .trim()
@@ -102,8 +157,13 @@ export const validateProfileUpdate = [
     .withMessage('Gender must be MALE, FEMALE, or OTHER'),
   body('dateOfBirth')
     .optional({ values: 'falsy' })
-    .isISO8601()
-    .withMessage('Please provide a valid date of birth'),
+    .isISO8601({ strict: true, strictSeparator: true })
+    .bail()
+    .matches(/^\d{4}-\d{2}-\d{2}$/)
+    .withMessage('Please provide a valid date of birth in YYYY-MM-DD format')
+    .bail()
+    .custom(isAtLeastMinimumProfileAge)
+    .withMessage('You must be at least 18 years old to use this profile'),
   body('maritalStatus')
     .optional({ values: 'falsy' })
     .isIn(['NEVER_MARRIED', 'DIVORCED', 'WIDOWED', 'AWAITING_DIVORCE'])
@@ -118,6 +178,16 @@ export const validateProfileUpdate = [
     .toFloat()
     .isFloat({ min: 30, max: 200 })
     .withMessage('Weight must be between 30 and 200 kg'),
+  body(['city', 'state', 'permanentCity', 'permanentState'])
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Location fields must be at most 100 characters'),
+  body('course')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 150 })
+    .withMessage('Course must be at most 150 characters'),
   body('phone')
     .optional({ values: 'falsy' })
     .trim()

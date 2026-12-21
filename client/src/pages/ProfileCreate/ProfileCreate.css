@@ -188,6 +188,13 @@
   margin-bottom: 1.5rem;
 }
 
+.form-grid-heading {
+  grid-column: 1 / -1;
+  margin: 0.35rem 0 -0.35rem;
+  color: var(--text-primary);
+  font-size: var(--fs-base);
+}
+
 /* Controls */
 .profile-create-controls {
   display: flex;

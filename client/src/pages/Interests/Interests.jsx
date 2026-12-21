@@ -94,7 +94,7 @@ export default function Interests() {
               className={`tab-item ${activeTab === 'received' ? 'active' : ''}`}
               onClick={() => setActiveTab('received')}
             >
-              {t('interests.received')} <span className="tab-badge">{receivedList.length}</span>
+              {t('interests.received')} <span className="tab-badge">{receivedList.filter((interest) => interest.status === 'PENDING').length}</span>
             </button>
             <button
               className={`tab-item ${activeTab === 'sent' ? 'active' : ''}`}

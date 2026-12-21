@@ -27,7 +27,7 @@ export default function Footer() {
           <div>
             <h4 className="footer-title">{t('footer.contact')}</h4>
             <div className="footer-links">
-              <a href="mailto:support@pavitramilan.com">support@pavitramilan.com</a>
+              <a href="mailto:support@pavitramilan.com">pavitramilan99@gmail.com</a>
               <a href="tel:+911234567890">+91 8920245794</a>
               <span style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>{t('footer.city')}</span>
             </div>

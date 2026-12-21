@@ -1,5 +1,10 @@
-import 'dotenv/config';
-import app from './src/app.js';
+import dotenv from 'dotenv';
+import { fileURLToPath } from 'node:url';
+
+// Resolve the server's .env relative to this file, so launching from the repo
+// root does not silently skip auth and database configuration.
+dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
+const { default: app } = await import('./src/app.js');
 
 const PORT = process.env.PORT || 5000;
 const HOST = process.env.HOST || '0.0.0.0';

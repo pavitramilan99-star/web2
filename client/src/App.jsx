@@ -26,9 +26,9 @@ import NotFound from './pages/NotFound/NotFound';
  */
 function ProtectedRoute({ children, allowIncompleteProfile = false }) {
   const { t } = useLanguage();
-  const { isAuthenticated, isFirebaseSignedIn, isProfileComplete, loading, refreshUser, logout } = useAuth();
+  const { isAuthenticated, hasSessionToken, isProfileComplete, loading, refreshUser, logout } = useAuth();
   if (loading) return <FullPageLoader />;
-  if (!isFirebaseSignedIn) return <Navigate to="/login" replace />;
+  if (!hasSessionToken) return <Navigate to="/login" replace />;
   if (!isAuthenticated) {
     return (
       <main className="container section" role="alert" style={{ maxWidth: '640px', textAlign: 'center' }}>
@@ -42,7 +42,7 @@ function ProtectedRoute({ children, allowIncompleteProfile = false }) {
     );
   }
   if (!allowIncompleteProfile && !isProfileComplete) {
-    return <Navigate to="/profile/create" replace />;
+    return <Navigate to="/profile/edit" replace />;
   }
   return children;
 }
@@ -51,10 +51,10 @@ function ProtectedRoute({ children, allowIncompleteProfile = false }) {
  * Redirect authenticated users away from auth pages (login/register).
  */
 function AuthRoute({ children }) {
-  const { isAuthenticated, isFirebaseSignedIn, isProfileComplete, loading } = useAuth();
+  const { user, isAuthenticated, hasSessionToken, isProfileComplete, loading } = useAuth();
   if (loading) return <FullPageLoader />;
-  if (isFirebaseSignedIn) {
-    return <Navigate to={isAuthenticated && !isProfileComplete ? '/profile/create' : '/dashboard'} replace />;
+  if (hasSessionToken) {
+    return <Navigate to={isAuthenticated && !isProfileComplete ? (user?.profile ? '/profile/edit' : '/profile/create') : '/dashboard'} replace />;
   }
   return children;
 }
@@ -79,7 +79,7 @@ function AppRoutes() {
       {/* Protected — require both auth AND complete profile */}
       <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
       <Route path="/search" element={<ProtectedRoute><SearchProfiles /></ProtectedRoute>} />
-      <Route path="/profile/edit" element={<ProtectedRoute><ProfileEdit /></ProtectedRoute>} />
+      <Route path="/profile/edit" element={<ProtectedRoute allowIncompleteProfile={true}><ProfileEdit /></ProtectedRoute>} />
       <Route path="/profile/:id" element={<ProtectedRoute><ProfileDetails /></ProtectedRoute>} />
       <Route path="/interests" element={<ProtectedRoute><Interests /></ProtectedRoute>} />
       <Route path="/matches" element={<ProtectedRoute><Matches /></ProtectedRoute>} />

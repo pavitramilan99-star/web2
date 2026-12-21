@@ -5,10 +5,24 @@ import { useLanguage } from '../../context/LanguageContext';
 import { getProfileById } from '../../services/profileService';
 import { sendInterest } from '../../services/interestService';
 import { blockUser } from '../../services/reportService';
+import { formatHeight } from '../../utils/height';
+import { parseHobbies } from '../../utils/hobbies';
 import Layout from '../../components/layout/Layout';
 import Loader from '../../components/common/Loader';
-import { MapPin, Briefcase, GraduationCap, Check, Heart, Ban, AlertTriangle } from 'lucide-react';
+import { MapPin, Briefcase, GraduationCap, Check, Heart, Ban, AlertTriangle, X } from 'lucide-react';
 import './ProfileDetails.css';
+
+function getAge(dateOfBirth) {
+  if (!dateOfBirth) return null;
+  const birthDate = new Date(dateOfBirth);
+  if (Number.isNaN(birthDate.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const birthdayNotReached = today.getMonth() < birthDate.getMonth()
+    || (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate());
+  if (birthdayNotReached) age -= 1;
+  return age >= 0 ? age : null;
+}
 
 export default function ProfileDetails() {
   const { id } = useParams();
@@ -33,6 +47,21 @@ export default function ProfileDetails() {
   const [error, setError] = useState(null);
   const [interestSent, setInterestSent] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [photoViewer, setPhotoViewer] = useState(null);
+
+  useEffect(() => {
+    if (!photoViewer) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setPhotoViewer(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [photoViewer]);
 
   useEffect(() => {
     async function loadProfile() {
@@ -113,6 +142,11 @@ export default function ProfileDetails() {
   const name = profile.fullName || t('profileDetails.candidate');
   const initials = name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
   const prefs = profile.partnerPreference || {};
+  const isOwnProfile = profile.userId === user?.id;
+  const age = getAge(profile.dateOfBirth);
+  const currentLocation = [profile.city, profile.state].filter(Boolean).join(', ');
+  const permanentLocation = [profile.permanentCity, profile.permanentState].filter(Boolean).join(', ');
+  const hobbies = parseHobbies(profile.hobbies);
 
   return (
     <Layout isAuthenticated={true} user={user}>
@@ -121,38 +155,36 @@ export default function ProfileDetails() {
           {/* Hero Section */}
           <section className="profile-hero animate-fadeInUp">
             <div className="profile-avatar-section">
-              <div className="profile-avatar">
+              <button className={`profile-avatar${profile.profilePhoto ? ' photo-viewer-trigger' : ''}`} type="button" onClick={() => profile.profilePhoto && setPhotoViewer({ url: profile.profilePhoto, alt: name })} disabled={!profile.profilePhoto} aria-label={profile.profilePhoto ? `Enlarge ${name}'s main photo` : undefined}>
                 {profile.profilePhoto ? (
-                  <img src={profile.profilePhoto} alt={name} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                  <img src={profile.profilePhoto} alt={name} />
                 ) : (
                   <span>{initials}</span>
                 )}
-              </div>
+              </button>
             </div>
             <div className="profile-info">
               <div className="profile-name-row">
-                <h1 className="profile-name">{name}</h1>
+                <h1 className="profile-name">{name}{age !== null && <span className="profile-age">, {age}</span>}</h1>
                 <div className="profile-badges">
                   {profile.isVerified && <span className="badge badge-verified">{t('profileLabels.verified')}</span>}
                 </div>
               </div>
-              {profile.city && (
-                <p className="profile-location">
-                  <MapPin size={16} /> {profile.city}{profile.state ? `, ${profile.state}` : ''}
-                </p>
-              )}
               {profile.occupation && (
                   <p className="profile-occupation">
                   <Briefcase size={16} /> {profile.occupation}{profile.companyName ? ` ${t('profileDetails.companyAt')} ${profile.companyName}` : ''}
                 </p>
               )}
+              {profile.height && <p className="profile-height">{formatHeight(profile.height)}</p>}
+              {currentLocation && <p className="profile-location"><MapPin size={16} /> Current · {currentLocation}</p>}
+              {permanentLocation && <p className="profile-location"><MapPin size={16} /> Permanent · {permanentLocation}</p>}
               {profile.highestQualification && (
                 <p className="profile-education">
-                  <GraduationCap size={16} /> {profile.highestQualification}
+                  <GraduationCap size={16} /> {profile.highestQualification}{profile.course ? ` · ${profile.course}` : ''}
                 </p>
               )}
 
-              <div className="profile-actions">
+              {!isOwnProfile && <div className="profile-actions">
                 {interestSent ? (
                   <button
                     className="btn btn-secondary"
@@ -180,11 +212,30 @@ export default function ProfileDetails() {
                 <Link to={`/report/${profile.userId || profile.id}`} className="btn btn-ghost profile-report-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <AlertTriangle size={16} /> {t('profileDetails.report')}
                 </Link>
-              </div>
+              </div>}
             </div>
           </section>
 
-          <div className="profile-sections animate-fadeInUp" style={{ animationDelay: '0.1s' }}>
+          {profile.additionalPhotos?.length > 0 && (
+            <section className="profile-gallery" aria-label="Additional profile photos">
+              <div className="profile-gallery-heading">
+                <div>
+                  <h2>Photos</h2>
+                  <p>Get a closer look at {name}'s profile photos</p>
+                </div>
+                <span>{profile.additionalPhotos.length} photos</span>
+              </div>
+              <div className="profile-gallery-grid">
+              {profile.additionalPhotos.map((photo, index) => (
+                <button className="profile-photo-thumbnail" key={photo.reference || index} type="button" onClick={() => setPhotoViewer({ url: photo.url || photo, alt: `${name} additional photo ${index + 1}` })} aria-label={`Enlarge ${name}'s additional photo ${index + 1}`}>
+                  <img src={photo.url || photo} alt={`${name} additional photo ${index + 1}`} />
+                </button>
+              ))}
+              </div>
+            </section>
+          )}
+
+          <div className="profile-sections animate-fadeInUp">
               <section className="profile-detail-section">
                 <h2>{t('profileLabels.about')}</h2>
                 {profile.aboutMe && (
@@ -203,19 +254,13 @@ export default function ProfileDetails() {
                   {profile.height && (
                     <div className="info-item">
                       <span className="info-item-label">{t('profileLabels.height')}</span>
-                      <span className="info-item-value">{profile.height} {t('common.cm')}</span>
+                      <span className="info-item-value">{formatHeight(profile.height)}</span>
                     </div>
                   )}
                   {profile.weight && (
                     <div className="info-item">
                       <span className="info-item-label">{t('profileLabels.weight')}</span>
                       <span className="info-item-value">{profile.weight} {t('common.kg')}</span>
-                    </div>
-                  )}
-                  {profile.bloodGroup && (
-                    <div className="info-item">
-                      <span className="info-item-label">{t('profileLabels.bloodGroup')}</span>
-                      <span className="info-item-value">{profile.bloodGroup}</span>
                     </div>
                   )}
                   {profile.maritalStatus && (
@@ -240,6 +285,12 @@ export default function ProfileDetails() {
                     <div className="info-item">
                       <span className="info-item-label">{t('profileLabels.qualification')}</span>
                       <span className="info-item-value">{translateOption(profile.highestQualification)}</span>
+                    </div>
+                  )}
+                  {profile.course && (
+                    <div className="info-item">
+                      <span className="info-item-label">Course</span>
+                      <span className="info-item-value">{profile.course}</span>
                     </div>
                   )}
                   {profile.college && (
@@ -376,12 +427,12 @@ export default function ProfileDetails() {
                   )}
                 </div>
 
-                {profile.hobbies && (
+                {hobbies.length > 0 && (
                   <div className="lifestyle-section">
-                    <h3>{t('profileLabels.hobbies')}</h3>
-                    <div className="chips-container">
-                      {(typeof profile.hobbies === 'string' ? profile.hobbies.split(',') : profile.hobbies).map((hobby) => (
-                        <span className="chip chip-active" key={hobby}>{hobby.trim()}</span>
+                    <h3>Hobbies &amp; Interests</h3>
+                    <div className="profile-hobbies-list">
+                      {hobbies.map((hobby) => (
+                        <span className="chip chip-active" key={hobby}>{hobby}</span>
                       ))}
                     </div>
                   </div>
@@ -400,7 +451,7 @@ export default function ProfileDetails() {
                   {prefs.heightMin && prefs.heightMax && (
                     <div className="info-item">
                       <span className="info-item-label">{t('profileLabels.preferredHeight')}</span>
-                      <span className="info-item-value">{prefs.heightMin} - {prefs.heightMax} {t('common.cm')}</span>
+                      <span className="info-item-value">{formatHeight(prefs.heightMin)} - {formatHeight(prefs.heightMax)}</span>
                     </div>
                   )}
                   {prefs.education && (
@@ -438,6 +489,14 @@ export default function ProfileDetails() {
           </div>
         </div>
       </div>
+      {photoViewer && (
+        <div className="photo-viewer-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setPhotoViewer(null); }}>
+          <div className="photo-viewer-dialog" role="dialog" aria-modal="true" aria-label="Enlarged profile photo">
+            <button className="photo-viewer-close" type="button" onClick={() => setPhotoViewer(null)} aria-label="Close enlarged photo"><X size={24} /></button>
+            <img src={photoViewer.url} alt={photoViewer.alt} />
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }

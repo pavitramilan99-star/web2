@@ -1,15 +1,22 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { getMyProfile, updateProfile, uploadPhoto } from '../../services/profileService';
+import { deleteAdditionalPhoto, getMyProfile, updateProfile, uploadPhoto } from '../../services/profileService';
 import Layout from '../../components/layout/Layout';
 import Input from '../../components/common/Input';
+import HeightFields from '../../components/common/HeightFields';
+import HobbiesSelector from '../../components/common/HobbiesSelector';
 import Button from '../../components/common/Button';
 import Loader from '../../components/common/Loader';
+import { Eye, Trash2 } from 'lucide-react';
+import { cmToFeetInches, feetInchesToCm } from '../../utils/height';
+import { getMinimumAgeBirthDate, meetsMinimumAge } from '../../utils/age';
+import { parseHobbies } from '../../utils/hobbies';
 import './ProfileEdit.css';
 
 export default function ProfileEdit() {
-  const { user, refreshUser } = useAuth();
+  const { user, updateUser, refreshUser } = useAuth();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState('personal');
   const [formData, setFormData] = useState({
@@ -18,17 +25,19 @@ export default function ProfileEdit() {
     gender: 'MALE',
     dateOfBirth: '',
     maritalStatus: 'NEVER_MARRIED',
-    birthTime: '',
     birthPlace: '',
-    height: '',
+    heightFeet: '',
+    heightInches: '',
     weight: '',
-    bloodGroup: '',
     city: '',
     state: '',
+    permanentCity: '',
+    permanentState: '',
     country: 'India',
     aboutMe: '',
     expectations: '',
     highestQualification: '',
+    course: '',
     college: '',
     occupation: '',
     companyName: '',
@@ -51,19 +60,24 @@ export default function ProfileEdit() {
     diet: 'VEGETARIAN',
     smoking: 'No',
     drinking: 'No',
-    hobbies: '',
+    hobbies: [],
     ageMin: 21,
     ageMax: 35,
-    heightMin: 150,
-    heightMax: 190,
+    heightMinFeet: 4,
+    heightMinInches: 11,
+    heightMaxFeet: 6,
+    heightMaxInches: 3,
     partnerEducation: '',
     partnerOccupation: '',
     partnerLocation: '',
+    profilePhoto: null,
+    additionalPhotos: [],
   });
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [errors, setErrors] = useState({});
   const [message, setMessage] = useState({ type: '', text: '' });
 
   const tabs = [
@@ -82,23 +96,28 @@ export default function ProfileEdit() {
         if (res.data?.data) {
           const p = res.data.data;
           const prefs = p.partnerPreference || {};
+          const height = cmToFeetInches(p.height);
+          const heightMin = cmToFeetInches(prefs.heightMin);
+          const heightMax = cmToFeetInches(prefs.heightMax);
           setFormData({
             fullName: p.fullName || '',
             phone: p.phone || '',
             gender: p.gender || 'MALE',
             dateOfBirth: p.dateOfBirth ? new Date(p.dateOfBirth).toISOString().split('T')[0] : '',
             maritalStatus: p.maritalStatus || 'NEVER_MARRIED',
-            birthTime: p.birthTime || '',
             birthPlace: p.birthPlace || '',
-            height: p.height || '',
+            heightFeet: height.feet,
+            heightInches: height.inches,
             weight: p.weight || '',
-            bloodGroup: p.bloodGroup || '',
             city: p.city || '',
             state: p.state || '',
+            permanentCity: p.permanentCity || '',
+            permanentState: p.permanentState || '',
             country: p.country || 'India',
             aboutMe: p.aboutMe || '',
             expectations: p.expectations || '',
             highestQualification: p.highestQualification || '',
+            course: p.course || '',
             college: p.college || '',
             occupation: p.occupation || '',
             companyName: p.companyName || '',
@@ -121,12 +140,15 @@ export default function ProfileEdit() {
             diet: p.diet || 'VEGETARIAN',
             smoking: p.smoking || 'No',
             drinking: p.drinking || 'No',
-            hobbies: p.hobbies || '',
+            hobbies: parseHobbies(p.hobbies),
             profilePhoto: p.profilePhoto || null,
+            additionalPhotos: Array.isArray(p.additionalPhotos) ? p.additionalPhotos : [],
             ageMin: prefs.ageMin || 21,
             ageMax: prefs.ageMax || 35,
-            heightMin: prefs.heightMin || '',
-            heightMax: prefs.heightMax || '',
+            heightMinFeet: heightMin.feet,
+            heightMinInches: heightMin.inches,
+            heightMaxFeet: heightMax.feet,
+            heightMaxInches: heightMax.inches,
             partnerEducation: Array.isArray(prefs.education) ? prefs.education.join(', ') : prefs.education || '',
             partnerOccupation: Array.isArray(prefs.occupation) ? prefs.occupation.join(', ') : prefs.occupation || '',
             partnerLocation: Array.isArray(prefs.locations) ? prefs.locations.join(', ') : prefs.locations || '',
@@ -146,31 +168,40 @@ export default function ProfileEdit() {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    if (name === 'dateOfBirth' && errors.dateOfBirth) {
+      setErrors((prev) => ({ ...prev, dateOfBirth: null }));
+    }
   };
 
   const handleSave = async (e) => {
     e?.preventDefault();
+    if (!meetsMinimumAge(formData.dateOfBirth)) {
+      setErrors({ dateOfBirth: 'profileEdit.minimumAge' });
+      setActiveTab('personal');
+      return;
+    }
+    setErrors({});
     setSaving(true);
     setMessage({ type: '', text: '' });
 
     try {
       const payload = {
-        phone: formData.phone || '',
-        fullName: formData.fullName,
+        fullName: formData.fullName.trim() || undefined,
         gender: formData.gender,
-        dateOfBirth: formData.dateOfBirth || null,
+        dateOfBirth: formData.dateOfBirth || undefined,
         maritalStatus: formData.maritalStatus,
-        birthTime: formData.birthTime || null,
         birthPlace: formData.birthPlace || null,
-        height: formData.height ? parseFloat(formData.height) : null,
+        height: feetInchesToCm(formData.heightFeet, formData.heightInches),
         weight: formData.weight ? parseFloat(formData.weight) : null,
-        bloodGroup: formData.bloodGroup || null,
         city: formData.city || null,
         state: formData.state || null,
+        permanentCity: formData.permanentCity || null,
+        permanentState: formData.permanentState || null,
         country: formData.country || 'India',
         aboutMe: formData.aboutMe || null,
         expectations: formData.expectations || null,
         highestQualification: formData.highestQualification || null,
+        course: formData.course || null,
         college: formData.college || null,
         occupation: formData.occupation || null,
         companyName: formData.companyName || null,
@@ -193,12 +224,12 @@ export default function ProfileEdit() {
         diet: formData.diet || null,
         smoking: formData.smoking || null,
         drinking: formData.drinking || null,
-        hobbies: formData.hobbies || null,
+        hobbies: formData.hobbies.length ? formData.hobbies : null,
         partnerPreference: {
           ageMin: Number(formData.ageMin) || 21,
           ageMax: Number(formData.ageMax) || 35,
-          heightMin: formData.heightMin ? parseFloat(formData.heightMin) : null,
-          heightMax: formData.heightMax ? parseFloat(formData.heightMax) : null,
+          heightMin: feetInchesToCm(formData.heightMinFeet, formData.heightMinInches),
+          heightMax: feetInchesToCm(formData.heightMaxFeet, formData.heightMaxInches),
           education: formData.partnerEducation ? [formData.partnerEducation] : [],
           occupation: formData.partnerOccupation ? [formData.partnerOccupation] : [],
           locations: formData.partnerLocation ? [formData.partnerLocation] : [],
@@ -210,9 +241,25 @@ export default function ProfileEdit() {
       setMessage({ type: 'success', text: 'profileEdit.updated' });
     } catch (err) {
       console.error('Failed to update profile:', err);
+      const validationDetails = Array.isArray(err.response?.data?.errors)
+        ? err.response.data.errors
+          .map((item) => [item.field || item.path, item.message || item.msg].filter(Boolean).join(': '))
+          .filter(Boolean)
+          .join(' ')
+        : '';
+      const networkFailure = err.code === 'ERR_NETWORK'
+        || err.code === 'ECONNABORTED'
+        || Boolean(err.request);
+      const detail = validationDetails
+        || (err.response?.status
+          ? `Request failed with HTTP ${err.response.status}. Check the server terminal for the detailed error.`
+          : networkFailure
+            ? 'Could not reach the API server. Check that the backend is running.'
+            : 'The app could not finish saving. Your changes may already be saved; refresh the page to check.');
       setMessage({
         type: 'danger',
         text: 'profileEdit.updateFailed',
+        detail,
       });
     } finally {
       setSaving(false);
@@ -231,17 +278,65 @@ export default function ProfileEdit() {
       data.append('photo', file);
       const res = await uploadPhoto(data, 'profile');
       if (res.data?.data?.url) {
-        setFormData((prev) => ({ ...prev, profilePhoto: res.data.data.url }));
+        const profilePhoto = res.data.data.url;
+        setFormData((prev) => ({ ...prev, profilePhoto }));
+        updateUser({ profile: { ...user?.profile, profilePhoto } });
+        await refreshUser();
         setMessage({ type: 'success', text: 'profileEdit.photoUploaded' });
       }
     } catch (err) {
       console.error('Failed to upload photo:', err);
       setMessage({
         type: 'danger',
-        text: 'profileEdit.photoFailed',
+        text: err.response?.data?.code === 'PHOTO_STORAGE_NOT_CONFIGURED'
+          ? 'profileEdit.photoStorageNotConfigured'
+          : 'profileEdit.photoFailed',
       });
     } finally {
       setUploadingPhoto(false);
+    }
+  };
+
+  const handleAdditionalPhotoUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    const available = 5 - formData.additionalPhotos.length;
+    if (files.length > available) {
+      setMessage({ type: 'danger', text: `You can add only ${available} more photo${available === 1 ? '' : 's'}.` });
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const added = [];
+      for (const file of files) {
+        const data = new FormData();
+        data.append('photo', file);
+        const response = await uploadPhoto(data, 'additional');
+        if (response.data?.data?.url) added.push(response.data.data);
+      }
+      setFormData((prev) => ({ ...prev, additionalPhotos: [...prev.additionalPhotos, ...added] }));
+      await refreshUser();
+      setMessage({ type: 'success', text: 'Additional photos uploaded.' });
+    } catch (err) {
+      console.error('Failed to upload additional photos:', err);
+      setMessage({ type: 'danger', text: err.response?.data?.message || 'Could not upload the additional photos.' });
+      try {
+        const latest = await getMyProfile();
+        setFormData((prev) => ({ ...prev, additionalPhotos: latest.data?.data?.additionalPhotos || prev.additionalPhotos }));
+      } catch { /* Retain the current gallery if refresh fails. */ }
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleAdditionalPhotoDelete = async (photo) => {
+    try {
+      await deleteAdditionalPhoto(photo.reference);
+      setFormData((prev) => ({ ...prev, additionalPhotos: prev.additionalPhotos.filter((item) => item.reference !== photo.reference) }));
+      await refreshUser();
+    } catch (err) {
+      setMessage({ type: 'danger', text: err.response?.data?.message || 'Could not remove this photo.' });
     }
   };
 
@@ -262,17 +357,24 @@ export default function ProfileEdit() {
 
   return (
     <Layout isAuthenticated={true} user={user}>
-      <div className="container section">
+      <div className="profile-edit-page container section">
         <div className="edit-header">
           <h1>{t('profileEdit.title')}</h1>
-          <Button onClick={handleSave} loading={saving}>
-            {t('profileEdit.saveAll')}
-          </Button>
+          <div className="edit-header-actions">
+            <Link to={`/profile/${user.id}`} className="btn btn-outline">
+              <Eye size={16} aria-hidden="true" />
+              {t('profileEdit.viewMyProfile')}
+            </Link>
+            <Button onClick={handleSave} loading={saving}>
+              {t('profileEdit.saveAll')}
+            </Button>
+          </div>
         </div>
 
         {message.text && (
           <div className={`alert alert-${message.type}`} style={{ marginBottom: '1.5rem' }}>
             {t(message.text)}
+            {message.detail && <p style={{ margin: '0.5rem 0 0' }}>{message.detail}</p>}
           </div>
         )}
 
@@ -303,16 +405,35 @@ export default function ProfileEdit() {
                   {uploadingPhoto ? t('profileEdit.uploading') : t('profileEdit.changePhoto')}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     onChange={handlePhotoUpload}
                     disabled={uploadingPhoto}
                     style={{ display: 'none' }}
                   />
                 </label>
               </div>
+              <section className="additional-photos-section" style={{ margin: '1.5rem 0', padding: '1rem', border: '1px solid var(--border-color, #ddd)', borderRadius: '12px' }}>
+                <h3>Additional photos ({formData.additionalPhotos.length}/5)</h3>
+                <p className="text-sm text-muted">A main photo makes your profile visible. Three additional photos are recommended; you can upload up to 5.</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', margin: '1rem 0' }}>
+                  {formData.additionalPhotos.map((photo) => (
+                    <div key={photo.reference} style={{ position: 'relative', width: 92, height: 92 }}>
+                      <img src={photo.url} alt="Additional profile" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 10 }} />
+                      <button type="button" aria-label="Remove photo" title="Remove photo" onClick={() => handleAdditionalPhotoDelete(photo)} disabled={uploadingPhoto} style={{ position: 'absolute', top: 4, right: 4, border: 0, borderRadius: '50%', padding: 5, background: 'white', cursor: uploadingPhoto ? 'wait' : 'pointer' }}><Trash2 size={15} /></button>
+                    </div>
+                  ))}
+                </div>
+                {formData.additionalPhotos.length < 5 && <label className="btn btn-outline btn-sm" style={{ cursor: uploadingPhoto ? 'wait' : 'pointer' }}>
+                  {uploadingPhoto ? 'Uploading…' : 'Add additional photos'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handleAdditionalPhotoUpload} disabled={uploadingPhoto} style={{ display: 'none' }} />
+                </label>}
+              </section>
               <div className="edit-grid">
                 <Input label={t('fields.fullName')} name="fullName" value={formData.fullName} onChange={handleChange} />
-                <Input label={t('fields.whatsApp')} name="phone" type="tel" value={formData.phone} onChange={handleChange} placeholder={t('fields.phoneWithCode')} />
+                <div>
+                  <Input label={t('fields.whatsApp')} name="phone" type="tel" value={formData.phone} readOnly />
+                  <p className="text-sm text-muted">{t('profileEdit.phoneCannotChange')}</p>
+                </div>
                 <Input label={t('fields.gender')} name="gender" type="select" value={formData.gender} onChange={handleChange}>
                   <option value="MALE">{t('options.male')}</option>
                   <option value="FEMALE">{t('options.female')}</option>
@@ -324,23 +445,32 @@ export default function ProfileEdit() {
                   <option value="WIDOWED">{t('options.widowed')}</option>
                   <option value="AWAITING_DIVORCE">{t('options.awaitingDivorce')}</option>
                 </Input>
-                <Input label={t('fields.dateOfBirth')} name="dateOfBirth" type="date" value={formData.dateOfBirth} onChange={handleChange} />
-                <Input label={t('fields.birthTime')} name="birthTime" type="time" value={formData.birthTime} onChange={handleChange} />
+                <Input
+                  label={`${t('fields.dateOfBirth')} *`}
+                  name="dateOfBirth"
+                  type="date"
+                  value={formData.dateOfBirth}
+                  max={getMinimumAgeBirthDate()}
+                  onChange={handleChange}
+                  error={errors.dateOfBirth && t(errors.dateOfBirth)}
+                  required
+                />
                 <Input label={t('fields.birthPlace')} name="birthPlace" value={formData.birthPlace} onChange={handleChange} />
-                <Input label={t('fields.height')} name="height" type="number" value={formData.height} onChange={handleChange} />
+                <HeightFields
+                  label={t('fields.height')}
+                  feetName="heightFeet"
+                  inchesName="heightInches"
+                  feet={formData.heightFeet}
+                  inches={formData.heightInches}
+                  onChange={handleChange}
+                />
                 <Input label={t('fields.weight')} name="weight" type="number" value={formData.weight} onChange={handleChange} />
-                <Input label={t('fields.bloodGroup')} name="bloodGroup" type="select" value={formData.bloodGroup} onChange={handleChange}>
-                  <option value="A_POSITIVE">A+</option>
-                  <option value="A_NEGATIVE">A-</option>
-                  <option value="B_POSITIVE">B+</option>
-                  <option value="B_NEGATIVE">B-</option>
-                  <option value="O_POSITIVE">O+</option>
-                  <option value="O_NEGATIVE">O-</option>
-                  <option value="AB_POSITIVE">AB+</option>
-                  <option value="AB_NEGATIVE">AB-</option>
-                </Input>
-                <Input label={t('fields.city')} name="city" value={formData.city} onChange={handleChange} />
-                <Input label={t('fields.state')} name="state" value={formData.state} onChange={handleChange} />
+                <h3 className="edit-grid-heading">Current location</h3>
+                <Input label="Current city" name="city" value={formData.city} onChange={handleChange} />
+                <Input label="Current state" name="state" value={formData.state} onChange={handleChange} />
+                <h3 className="edit-grid-heading">Permanent location</h3>
+                <Input label="Permanent city" name="permanentCity" value={formData.permanentCity} onChange={handleChange} />
+                <Input label="Permanent state" name="permanentState" value={formData.permanentState} onChange={handleChange} />
                 <Input label={t('fields.country')} name="country" value={formData.country} onChange={handleChange} />
               </div>
               <Input label={t('fields.aboutMe')} name="aboutMe" type="textarea" value={formData.aboutMe} onChange={handleChange} rows="4" />
@@ -360,6 +490,7 @@ export default function ProfileEdit() {
                   <option value="MASTERS">{t('options.masters')}</option>
                   <option value="DOCTORATE">{t('options.doctorate')}</option>
                 </Input>
+                <Input label="Course" name="course" value={formData.course} onChange={handleChange} placeholder="e.g. Computer Science" />
                 <Input label={t('fields.college')} name="college" value={formData.college} onChange={handleChange} />
                 <Input label={t('fields.occupation')} name="occupation" value={formData.occupation} onChange={handleChange} />
                 <Input label={t('fields.company')} name="companyName" value={formData.companyName} onChange={handleChange} />
@@ -432,7 +563,7 @@ export default function ProfileEdit() {
                   <option value="Occasionally">{t('options.occasionally')}</option>
                 </Input>
               </div>
-              <Input label={t('fields.hobbies')} name="hobbies" type="textarea" value={formData.hobbies} onChange={handleChange} rows="3" />
+              <HobbiesSelector value={formData.hobbies} onChange={(hobbies) => setFormData((prev) => ({ ...prev, hobbies }))} />
               <Button onClick={handleSave} loading={saving} style={{ marginTop: '1rem' }}>
                 {t('profileEdit.saveLifestyle')}
               </Button>
@@ -444,8 +575,22 @@ export default function ProfileEdit() {
               <div className="edit-grid">
                 <Input label={t('fields.minAge')} name="ageMin" type="number" value={formData.ageMin} onChange={handleChange} />
                 <Input label={t('fields.maxAge')} name="ageMax" type="number" value={formData.ageMax} onChange={handleChange} />
-                <Input label={t('fields.minHeight')} name="heightMin" type="number" value={formData.heightMin} onChange={handleChange} />
-                <Input label={t('fields.maxHeight')} name="heightMax" type="number" value={formData.heightMax} onChange={handleChange} />
+                <HeightFields
+                  label={t('fields.minHeight')}
+                  feetName="heightMinFeet"
+                  inchesName="heightMinInches"
+                  feet={formData.heightMinFeet}
+                  inches={formData.heightMinInches}
+                  onChange={handleChange}
+                />
+                <HeightFields
+                  label={t('fields.maxHeight')}
+                  feetName="heightMaxFeet"
+                  inchesName="heightMaxInches"
+                  feet={formData.heightMaxFeet}
+                  inches={formData.heightMaxInches}
+                  onChange={handleChange}
+                />
                 <Input label={t('fields.preferredEducation')} name="partnerEducation" value={formData.partnerEducation} onChange={handleChange} />
                 <Input label={t('fields.partnerOccupation')} name="partnerOccupation" value={formData.partnerOccupation} onChange={handleChange} />
                 <Input label={t('fields.preferredLocation')} name="partnerLocation" value={formData.partnerLocation} onChange={handleChange} />

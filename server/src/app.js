@@ -28,7 +28,15 @@ const devOrigins = process.env.NODE_ENV === 'production'
 const allowedOrigins = [...new Set([...configuredOrigins, ...devOrigins])];
 
 app.use(cors({
-  origin: allowedOrigins,
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+
+    // Vite may move to the next port when its default is already occupied.
+    // Keep that convenient in development while still rejecting arbitrary hosts.
+    const isLocalDevOrigin = process.env.NODE_ENV !== 'production'
+      && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+    return callback(null, isLocalDevOrigin);
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization'],

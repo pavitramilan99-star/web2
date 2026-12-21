@@ -9,8 +9,11 @@ export const getMyProfile = () => api.get('/profiles/me');
 export const getProfileById = (id) => api.get(`/profiles/${id}`);
 export const getRecommendedProfiles = () => api.get('/profiles/recommendations');
 export const searchProfiles = (params) => api.get('/profiles/search', { params });
-export const uploadPhoto = (formData, type = 'profile') => 
-  api.post(`/profiles/upload-photo?type=${type}`, formData, { 
-    headers: { 'Content-Type': 'multipart/form-data' } 
+export const uploadPhoto = (formData, type = 'profile') =>
+  api.post(`/profiles/upload-photo?type=${type}`, formData, {
+    timeout: 60000,
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
+export const deleteAdditionalPhoto = (photoReference) =>
+  api.delete('/profiles/additional-photos', { data: { photoReference } });
 

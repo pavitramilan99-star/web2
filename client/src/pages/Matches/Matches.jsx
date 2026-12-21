@@ -53,12 +53,12 @@ export default function Matches() {
 
   return (
     <Layout isAuthenticated={true} user={user}>
-      <div className="container section">
+      <div className="matches-page container section">
         <div className="matches-header">
           <h1>{t('matches.title')}</h1>
           <span className="badge badge-primary">{matches.length} {t('matches.count')}</span>
         </div>
-        <p className="text-secondary" style={{ marginBottom: 'var(--spacing-xl)' }}>
+        <p className="matches-contact-note text-secondary">
           {t('matches.contactNote')}
         </p>
 

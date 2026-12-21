@@ -1,4 +1,5 @@
 import prisma from '../config/db.js';
+import { resolveProfilePhotoUrls } from '../services/profilePhotoStorage.js';
 
 export const reportUser = async (req, res, next) => {
   try {
@@ -152,7 +153,7 @@ export const getBlockedUsers = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: blockedUsers,
+      data: await resolveProfilePhotoUrls(blockedUsers),
     });
   } catch (error) {
     next(error);

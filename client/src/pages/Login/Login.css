@@ -88,26 +88,26 @@
   gap: var(--spacing-md);
 }
 
-.firebase-auth-form {
+.otp-auth-form {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
 }
 
-.firebase-auth-form form {
+.otp-auth-form form {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
 }
 
-.firebase-auth-form label {
+.otp-auth-form label {
   color: var(--text-primary);
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   margin-top: var(--spacing-sm);
 }
 
-.firebase-auth-form input {
+.otp-auth-form input {
   width: 100%;
   padding: 0.8rem 0.9rem;
   color: var(--text-primary);
@@ -116,42 +116,35 @@
   border-radius: var(--radius-md);
 }
 
-.firebase-auth-form input:focus {
+.otp-auth-form input:focus {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
 }
 
-.firebase-auth-form .forgot-link {
+.otp-auth-form .forgot-link {
   align-self: flex-end;
   border: 0;
   background: none;
   cursor: pointer;
 }
 
-.firebase-auth-submit {
+.otp-auth-submit {
   width: 100%;
   margin-top: var(--spacing-md);
 }
 
-.firebase-auth-message {
+.otp-auth-message {
   color: var(--color-danger, #b42318);
   font-size: var(--fs-sm);
 }
 
-.firebase-auth-hint {
+.otp-auth-hint {
   color: var(--text-secondary);
   font-size: var(--fs-sm);
   line-height: var(--lh-relaxed);
 }
 
-.firebase-recaptcha {
-  display: flex;
-  justify-content: center;
-  margin-top: var(--spacing-sm);
-  overflow-x: auto;
-}
-
-.firebase-sms-consent {
+.otp-sms-consent {
   display: flex;
   align-items: flex-start;
   gap: var(--spacing-sm);
@@ -161,7 +154,7 @@
   line-height: var(--lh-relaxed);
 }
 
-.firebase-sms-consent input {
+.otp-sms-consent input {
   width: auto;
   margin-top: 0.2rem;
 }

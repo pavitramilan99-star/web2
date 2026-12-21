@@ -36,6 +36,7 @@ model User {
   blockedByUsers       BlockedUser[]         @relation("BlockedByUser")
   verificationRequests VerificationRequest[]
   notifications        Notification[]
+  sessions             AuthSession[]
 
   @@index([email])
   @@index([phone])
@@ -60,12 +61,15 @@ model Profile {
   additionalPhotos String?      // JSON array string
   city            String?
   state           String?
+  permanentCity   String?
+  permanentState  String?
   country         String        @default("India")
   aboutMe         String?
   expectations    String?
 
   // Education & Career
   highestQualification String?
+  course               String?
   college              String?
   occupation           String?
   companyName          String?
@@ -232,4 +236,32 @@ model Notification {
 
   @@index([userId])
   @@index([isRead])
+}
+
+model OtpChallenge {
+  id                 String    @id @default(uuid())
+  phone              String
+  purpose            String
+  otpHash            String?
+  providerSessionId  String?
+  attempts           Int       @default(0)
+  expiresAt          DateTime
+  consumedAt         DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([phone, purpose, createdAt])
+  @@index([expiresAt])
+}
+
+model AuthSession {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }

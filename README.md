@@ -4,8 +4,8 @@ Pavitra Milan is a matrimonial platform with a React web client and an Express A
 
 ## Stack
 
-- **Client:** React, Vite, React Router, Axios, Firebase Authentication
-- **API:** Node.js, Express, Firebase Admin token verification
+- **Client:** React, Vite, React Router, Axios
+- **API:** Node.js, Express, 2Factor.in SMS OTP and revocable server sessions
 - **Database:** PostgreSQL with Prisma
 - **Image storage:** Cloudinary
 
@@ -20,8 +20,7 @@ server/   Express API and Prisma schema
 
 - Node.js and npm
 - A PostgreSQL database
-- A Firebase project with Phone enabled in Authentication
-- Firebase web app configuration and a Firebase Admin service account
+- A 2Factor.in account with SMS OTP API access
 - Cloudinary credentials for image storage
 
 ## Configuration
@@ -33,9 +32,9 @@ Copy-Item client/.env.example client/.env
 Copy-Item server/.env.example server/.env
 ```
 
-Set the database URLs, Firebase Admin service account values, and Cloudinary credentials in `server/.env`. Set the Firebase web app values and API origin in `client/.env`. Keep real `.env` files private; they are ignored by Git. In Firebase Console, enable Phone under Authentication > Sign-in method, allow your destination country in the SMS region policy, and configure the app's authorized domain. Web phone sign-in uses reCAPTCHA. If Firebase blocks phone sign-in on localhost, use an authorized hosted domain for real SMS, or the [Firebase Auth Emulator](https://firebase.google.com/docs/emulator-suite/connect_auth) for local flow testing. To use the emulator, set `VITE_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` in `client/.env` and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` in `server/.env`; emulator codes are printed in its terminal. See the [Firebase phone auth setup](https://firebase.google.com/docs/auth/web/phone-auth).
+Set the Supabase PostgreSQL URLs, Cloudinary credentials, and `TWOFACTOR_API_KEY` in `server/.env`. Set the API origin in `client/.env`. The server uses 2Factor's SMS `AUTOGEN` and `VERIFY` endpoints; 2Factor generates and verifies the short-lived OTP, while the app stores the provider session ID and issues its own revocable application session after verification. OTP requests expire after five minutes, allow five verification attempts, and are rate limited per number. Keep real `.env` files private; they are ignored by Git.
 
-For users migrating from an existing database, sign in with a Firebase account whose verified phone number matches the existing user's phone in E.164 format. The API links that Firebase UID to the existing local user record; profile and match data remain attached to it. Existing Clerk accounts are not imported into Firebase automatically. Phone-only accounts do not have an email until one is separately collected.
+Existing user accounts and their profiles remain attached to the same database records. Sign in using the verified phone number already on the account, in E.164 format. Phone-only accounts do not have an email until one is separately collected.
 
 ## Run locally
 

@@ -1,5 +1,72 @@
 import prisma from '../config/db.js';
-import cloudinary from '../config/cloudinary.js';
+import {
+  deleteStoredProfilePhoto,
+  isStoredProfilePhoto,
+  parseAdditionalPhotos,
+  resolveProfilePhotoUrls,
+  uploadProfilePhoto as uploadProfilePhotoToSupabase,
+} from '../services/profilePhotoStorage.js';
+
+const EDITABLE_PROFILE_FIELDS = [
+  'fullName',
+  'gender',
+  'dateOfBirth',
+  'maritalStatus',
+  'height',
+  'weight',
+  'city',
+  'state',
+  'permanentCity',
+  'permanentState',
+  'country',
+  'aboutMe',
+  'expectations',
+  'highestQualification',
+  'course',
+  'college',
+  'occupation',
+  'companyName',
+  'annualIncome',
+  'workLocation',
+  'fatherName',
+  'fatherOccupation',
+  'motherName',
+  'motherOccupation',
+  'brothers',
+  'sisters',
+  'familyType',
+  'familyStatus',
+  'religion',
+  'caste',
+  'subCaste',
+  'gotra',
+  'manglikStatus',
+  'motherTongue',
+  'birthPlace',
+  'diet',
+  'smoking',
+  'drinking',
+  'hobbies',
+];
+
+const EDITABLE_PARTNER_PREFERENCE_FIELDS = [
+  'ageMin',
+  'ageMax',
+  'heightMin',
+  'heightMax',
+  'education',
+  'occupation',
+  'locations',
+  'religions',
+  'castes',
+  'otherExpectations',
+];
+
+const pickFields = (source, fields) => Object.fromEntries(
+  fields
+    .filter((field) => Object.hasOwn(source, field))
+    .map((field) => [field, source[field]]),
+);
 
 /**
  * SQLite stores arrays as JSON strings.
@@ -24,15 +91,14 @@ export const createProfile = async (req, res, next) => {
     }
 
     const {
-      fullName, gender, dateOfBirth, birthTime, maritalStatus,
-      height, weight, bloodGroup, city, state, country, aboutMe, expectations,
-      highestQualification, college, occupation, companyName, annualIncome, workLocation,
+      fullName, gender, dateOfBirth, maritalStatus,
+      height, weight, city, state, permanentCity, permanentState, country, aboutMe, expectations,
+      highestQualification, course, college, occupation, companyName, annualIncome, workLocation,
       fatherName, fatherOccupation, motherName, motherOccupation,
       brothers, sisters, familyType, familyStatus,
       religion, caste, subCaste, gotra, manglikStatus, motherTongue,
       birthPlace, diet, smoking, drinking, hobbies,
       partnerPreference,
-      phone,
     } = req.body;
 
     const profileData = {
@@ -40,17 +106,18 @@ export const createProfile = async (req, res, next) => {
       fullName,
       gender,
       dateOfBirth: new Date(dateOfBirth),
-      birthTime,
       maritalStatus,
       height: height ? parseFloat(height) : null,
       weight: weight ? parseFloat(weight) : null,
-      bloodGroup,
       city,
       state,
+      permanentCity,
+      permanentState,
       country: country || 'India',
       aboutMe,
       expectations,
       highestQualification,
+      course,
       college,
       occupation,
       companyName,
@@ -101,22 +168,12 @@ export const createProfile = async (req, res, next) => {
       include: { partnerPreference: true },
     });
 
-    const userUpdateData = { isProfileComplete: true };
-    if (phone !== undefined) {
-      userUpdateData.phone = phone && typeof phone === 'string' && phone.trim() ? phone.trim() : null;
-    }
-
-    await prisma.user.update({
-      where: { id: userId },
-      data: userUpdateData,
-    });
-
     res.status(201).json({
       success: true,
       message: 'Profile created successfully',
       data: {
         ...profile,
-        phone: userUpdateData.phone || null,
+        phone: req.user.phone || null,
       },
     });
   } catch (error) {
@@ -140,15 +197,64 @@ export const updateProfile = async (req, res, next) => {
       });
     }
 
-    const { partnerPreference, phone, ...profileFields } = req.body;
-
-    let updatedPhone = undefined;
-    if (phone !== undefined) {
-      updatedPhone = phone && typeof phone === 'string' && phone.trim() ? phone.trim() : null;
-      await prisma.user.update({
-        where: { id: userId },
-        data: { phone: updatedPhone },
+    const requestBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const profileFields = pickFields(requestBody, EDITABLE_PROFILE_FIELDS);
+    const rawPartnerPreference = requestBody.partnerPreference;
+    if (rawPartnerPreference !== undefined
+      && rawPartnerPreference !== null
+      && (typeof rawPartnerPreference !== 'object' || Array.isArray(rawPartnerPreference))) {
+      return res.status(400).json({
+        success: false,
+        message: 'Partner preferences must be an object.',
       });
+    }
+    const partnerPreference = rawPartnerPreference
+      ? pickFields(rawPartnerPreference, EDITABLE_PARTNER_PREFERENCE_FIELDS)
+      : null;
+    const hasPartnerPreferenceFields = Boolean(
+      partnerPreference && Object.keys(partnerPreference).length > 0,
+    );
+
+    if (Object.keys(profileFields).length === 0 && !hasPartnerPreferenceFields) {
+      return res.status(400).json({
+        success: false,
+        message: 'No editable profile fields were provided.',
+      });
+    }
+
+    // These columns are required in Prisma. Profile edits may submit blank
+    // values (for example, while changing only a photo); preserve the stored
+    // values instead of passing empty strings/null into Prisma.
+    if (typeof profileFields.fullName === 'string') {
+      const fullName = profileFields.fullName.trim();
+      if (fullName) profileFields.fullName = fullName;
+      else delete profileFields.fullName;
+    }
+    if (profileFields.dateOfBirth) {
+      profileFields.dateOfBirth = new Date(profileFields.dateOfBirth);
+    } else {
+      delete profileFields.dateOfBirth;
+    }
+    if (profileFields.hobbies !== undefined) {
+      let hobbyValues = [];
+      if (Array.isArray(profileFields.hobbies)) {
+        hobbyValues = profileFields.hobbies;
+      } else if (typeof profileFields.hobbies === 'string') {
+        const rawHobbies = profileFields.hobbies.trim();
+        try {
+          const parsedHobbies = JSON.parse(rawHobbies);
+          hobbyValues = Array.isArray(parsedHobbies) ? parsedHobbies : rawHobbies.split(',');
+        } catch {
+          hobbyValues = rawHobbies.split(',');
+        }
+      }
+      hobbyValues = hobbyValues
+        .filter((hobby) => typeof hobby === 'string')
+        .map((hobby) => hobby.trim())
+        .filter(Boolean);
+      profileFields.hobbies = hobbyValues.length ? JSON.stringify(hobbyValues) : null;
     }
 
     // Clean up numeric fields
@@ -156,11 +262,10 @@ export const updateProfile = async (req, res, next) => {
     if (profileFields.weight) profileFields.weight = parseFloat(profileFields.weight);
     if (profileFields.brothers) profileFields.brothers = parseInt(profileFields.brothers);
     if (profileFields.sisters) profileFields.sisters = parseInt(profileFields.sisters);
-    if (profileFields.dateOfBirth) profileFields.dateOfBirth = new Date(profileFields.dateOfBirth);
 
     const updateData = { ...profileFields };
 
-    if (partnerPreference) {
+    if (hasPartnerPreferenceFields) {
       // Serialize array fields for SQLite
       const prefData = {
         ...partnerPreference,
@@ -204,13 +309,9 @@ export const updateProfile = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: 'Profile updated successfully',
-      data: {
-        ...profile,
-        // The phone is already available from the authenticated user (or the
-        // value just persisted above); avoid an extra database read after the
-        // profile update has committed.
-        phone: updatedPhone !== undefined ? updatedPhone : req.user.phone,
-      },
+      // The editor only needs confirmation. Keep this save response independent
+      // of Storage URL signing; profile photos are resolved on profile reads.
+      data: { id: profile.id, updatedAt: profile.updatedAt },
     });
   } catch (error) {
     next(error);
@@ -242,13 +343,18 @@ export const getProfile = async (req, res, next) => {
       });
     }
 
-    res.status(200).json({
-      success: true,
-      data: {
-        ...profile,
-        phone: profile.user?.phone || null,
-      },
-    });
+    let profileData = {
+      ...profile,
+      phone: profile.user?.phone || null,
+    };
+    try {
+      profileData = await resolveProfilePhotoUrls(profileData);
+    } catch (error) {
+      // Keep editing available if the profile-photo Storage service is down.
+      console.warn('Profile photo URL signing failed while loading own profile:', error.message);
+    }
+
+    res.status(200).json({ success: true, data: profileData });
   } catch (error) {
     next(error);
   }
@@ -289,6 +395,7 @@ export const getProfileById = async (req, res, next) => {
             id: true,
             phone: true,
             isActive: true,
+            isProfileComplete: true,
             lastLogin: true,
           },
         },
@@ -304,6 +411,9 @@ export const getProfileById = async (req, res, next) => {
 
     // Check if requester and profile owner are mutually matched OR viewing own profile
     const isSelf = profile.userId === req.user.id;
+    if (!isSelf && (!profile.profilePhoto || !profile.user.isProfileComplete)) {
+      return res.status(404).json({ success: false, message: 'Profile not found' });
+    }
     const match = await prisma.match.findFirst({
       where: {
         OR: [
@@ -338,7 +448,7 @@ export const getProfileById = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: responseData,
+      data: await resolveProfilePhotoUrls(responseData),
     });
   } catch (error) {
     next(error);
@@ -383,7 +493,7 @@ export const getRecommendedProfiles = async (req, res, next) => {
     const targetGender = requesterProfile.gender.toUpperCase() === 'FEMALE' ? 'MALE' : 'FEMALE';
     const where = {
       userId: { not: userId, notIn: Array.from(blockedUserIds) },
-      user: { isActive: true },
+      user: { isActive: true, isProfileComplete: true },
       gender: targetGender,
     };
 
@@ -401,9 +511,10 @@ export const getRecommendedProfiles = async (req, res, next) => {
       },
     });
 
+    const visibleProfiles = profiles.filter((profile) => profile.profilePhoto);
     res.status(200).json({
       success: true,
-      data: profiles,
+      data: await resolveProfilePhotoUrls(visibleProfiles),
     });
   } catch (error) {
     next(error);
@@ -434,7 +545,7 @@ export const searchProfiles = async (req, res, next) => {
 
     const where = {
       userId: { not: userId, notIn: [...blockedUserIds] },
-      user: { isActive: true },
+      user: { isActive: true, isProfileComplete: true },
     };
 
     if (requesterProfile?.gender) {
@@ -483,7 +594,7 @@ export const searchProfiles = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: profiles,
+      data: await resolveProfilePhotoUrls(profiles.filter((profile) => profile.profilePhoto)),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     });
   } catch (error) {
@@ -500,65 +611,98 @@ export const uploadPhoto = async (req, res, next) => {
       });
     }
 
-    const hasValidCloudinary =
-      process.env.CLOUDINARY_API_KEY &&
-      !process.env.CLOUDINARY_API_KEY.startsWith('your-') &&
-      process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_CLOUD_NAME !== 'demo' &&
-      !process.env.CLOUDINARY_CLOUD_NAME.startsWith('your-') &&
-      process.env.CLOUDINARY_API_SECRET &&
-      !process.env.CLOUDINARY_API_SECRET.startsWith('your-');
-
-    if (!hasValidCloudinary) {
-      return res.status(503).json({ success: false, message: 'Photo storage is not configured' });
-    }
-
-    const result = await new Promise((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
-        {
-          folder: 'pavitramilan/profiles',
-          transformation: [
-            { width: 800, height: 800, crop: 'limit' },
-            { quality: 'auto' },
-            { fetch_format: 'auto' },
-          ],
-        },
-        (error, uploaded) => error ? reject(error) : resolve(uploaded)
-      );
-      uploadStream.end(req.file.buffer);
-    });
-    const photoUrl = result.secure_url;
-
-    const { type } = req.query; // 'profile' or 'additional'
+    const { type = 'profile' } = req.query;
     const userId = req.user.id;
 
     if (type === 'profile') {
-      await prisma.profile.update({
+      const existingProfile = await prisma.profile.findUnique({
         where: { userId },
-        data: { profilePhoto: photoUrl },
+        select: { profilePhoto: true, additionalPhotos: true },
       });
-    } else {
-      const profile = await prisma.profile.findUnique({ where: { userId } });
-      if (profile) {
-        let photos = [];
-        try {
-          photos = profile.additionalPhotos ? JSON.parse(profile.additionalPhotos) : [];
-        } catch { photos = []; }
-        photos.push(photoUrl);
+      if (!existingProfile) {
+        return res.status(404).json({ success: false, message: 'Profile not found' });
+      }
+
+      const photoReference = await uploadProfilePhotoToSupabase(req.file, userId);
+      try {
         await prisma.profile.update({
           where: { userId },
-          data: {
-            additionalPhotos: JSON.stringify(photos),
-          },
+          data: { profilePhoto: photoReference },
+        });
+      } catch (error) {
+        await deleteStoredProfilePhoto(photoReference).catch((cleanupError) => {
+          console.error('Failed to clean up an unreferenced Supabase profile photo:', cleanupError.message);
+        });
+        throw error;
+      }
+
+      if (isStoredProfilePhoto(existingProfile.profilePhoto)) {
+        await deleteStoredProfilePhoto(existingProfile.profilePhoto).catch((cleanupError) => {
+          console.error('Failed to remove the previous Supabase profile photo:', cleanupError.message);
         });
       }
+      await prisma.user.update({ where: { id: userId }, data: { isProfileComplete: true } });
+
+      const { profilePhoto } = await resolveProfilePhotoUrls({ profilePhoto: photoReference });
+      return res.status(200).json({
+        success: true,
+        message: 'Photo uploaded successfully',
+        data: { url: profilePhoto },
+      });
     }
+
+    const profile = await prisma.profile.findUnique({ where: { userId } });
+    if (!profile) return res.status(404).json({ success: false, message: 'Profile not found' });
+    const photos = parseAdditionalPhotos(profile.additionalPhotos);
+    if (photos.length >= 5) {
+      return res.status(400).json({ success: false, code: 'PHOTO_LIMIT_REACHED', message: 'You can upload up to 5 additional photos.' });
+    }
+    const photoReference = await uploadProfilePhotoToSupabase(req.file, userId);
+    const updatedPhotos = [...photos, photoReference];
+    try {
+      await prisma.profile.update({ where: { userId }, data: { additionalPhotos: JSON.stringify(updatedPhotos) } });
+    } catch (error) {
+      await deleteStoredProfilePhoto(photoReference).catch(() => {});
+      throw error;
+    }
+      if (profile.profilePhoto) {
+      await prisma.user.update({ where: { id: userId }, data: { isProfileComplete: true } });
+    }
+    const resolvedPhotos = await resolveProfilePhotoUrls({ additionalPhotos: [photoReference] });
 
     res.status(200).json({
       success: true,
       message: 'Photo uploaded successfully',
-      data: { url: photoUrl },
+      data: resolvedPhotos.additionalPhotos[0],
     });
+  } catch (error) {
+    if (error.code === 'SUPABASE_STORAGE_NOT_CONFIGURED') {
+      return res.status(503).json({
+        success: false,
+        code: 'PHOTO_STORAGE_NOT_CONFIGURED',
+        message: 'Supabase profile photo storage is not configured on the server',
+      });
+    }
+    next(error);
+  }
+};
+
+export const deleteAdditionalPhoto = async (req, res, next) => {
+  try {
+    const reference = req.body?.photoReference;
+    if (typeof reference !== 'string' || !reference.startsWith('http') && !isStoredProfilePhoto(reference)) {
+      return res.status(400).json({ success: false, message: 'Invalid additional photo reference.' });
+    }
+    const profile = await prisma.profile.findUnique({ where: { userId: req.user.id } });
+    if (!profile) return res.status(404).json({ success: false, message: 'Profile not found.' });
+    const photos = parseAdditionalPhotos(profile.additionalPhotos);
+    if (!photos.includes(reference)) return res.status(404).json({ success: false, message: 'Photo not found.' });
+    const remaining = photos.filter((photo) => photo !== reference);
+    await prisma.profile.update({ where: { userId: req.user.id }, data: { additionalPhotos: JSON.stringify(remaining) } });
+    if (isStoredProfilePhoto(reference)) {
+      await deleteStoredProfilePhoto(reference).catch((error) => console.warn('Could not delete removed additional photo:', error.message));
+    }
+    res.status(200).json({ success: true, data: { removed: true } });
   } catch (error) {
     next(error);
   }

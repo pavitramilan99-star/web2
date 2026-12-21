@@ -1,0 +1,15 @@
+.height-fields-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-sm);
+}
+
+.height-fields-row .input-group {
+  min-width: 0;
+}
+
+@media (max-width: 420px) {
+  .height-fields-row {
+    gap: var(--spacing-xs);
+  }
+}

@@ -6,8 +6,12 @@ import LanguageToggle from '../../components/layout/LanguageToggle';
 import { createProfile } from '../../services/profileService';
 import StepIndicator from '../../components/common/StepIndicator';
 import Input from '../../components/common/Input';
+import HeightFields from '../../components/common/HeightFields';
+import HobbiesSelector from '../../components/common/HobbiesSelector';
 import Button from '../../components/common/Button';
 import { User, GraduationCap, Users, Heart, Check, LogOut, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
+import { feetInchesToCm } from '../../utils/height';
+import { getMinimumAgeBirthDate, meetsMinimumAge } from '../../utils/age';
 import './ProfileCreate.css';
 
 const INITIAL_FORM_DATA = {
@@ -16,19 +20,21 @@ const INITIAL_FORM_DATA = {
   phone: '',
   gender: '',
   dateOfBirth: '',
-  birthTime: '',
   maritalStatus: 'NEVER_MARRIED',
-  height: '',
+  heightFeet: '',
+  heightInches: '',
   weight: '',
-  bloodGroup: 'B_POSITIVE',
   city: '',
   state: '',
+  permanentCity: '',
+  permanentState: '',
   country: 'India',
   aboutMe: '',
   expectations: '',
 
   // Step 2: Education & Career
   highestQualification: 'BACHELORS',
+  course: '',
   college: '',
   occupation: '',
   companyName: '',
@@ -53,13 +59,15 @@ const INITIAL_FORM_DATA = {
   diet: 'VEGETARIAN',
   smoking: 'No',
   drinking: 'No',
-  hobbies: '',
+  hobbies: [],
 
   // Step 4: Partner Preferences
   ageMin: 21,
   ageMax: 35,
-  heightMin: 150,
-  heightMax: 190,
+  heightMinFeet: 4,
+  heightMinInches: 11,
+  heightMaxFeet: 6,
+  heightMaxInches: 3,
   partnerEducation: '',
   partnerOccupation: '',
   partnerLocation: '',
@@ -70,30 +78,30 @@ const INITIAL_FORM_DATA = {
 
 export default function ProfileCreate() {
   const navigate = useNavigate();
-  const { user, firebaseUser, logout, refreshUser } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const { t } = useLanguage();
   const stepLabels = [t('profileCreate.labelStep1'), t('profileCreate.labelStep2'), t('profileCreate.labelStep3'), t('profileCreate.labelStep4')];
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState({
     ...INITIAL_FORM_DATA,
-    fullName: firebaseUser?.displayName || user?.email?.split('@')[0] || '',
-    phone: user?.phone || firebaseUser?.phoneNumber || '',
+    fullName: user?.fullName || user?.email?.split('@')[0] || '',
+    phone: user?.phone || '',
   });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
-  // Auto-populate the user's name from Firebase when available.
   useEffect(() => {
-    if (firebaseUser || user) {
-      const derivedName =
-        firebaseUser?.displayName ||
-        user?.email?.split('@')[0] ||
-        '';
+    if (user) {
+      if (user.profile) {
+        navigate('/profile/edit', { replace: true });
+        return;
+      }
+      const derivedName = user?.fullName || user?.email?.split('@')[0] || '';
 
       setFormData((prev) => (prev.fullName ? prev : { ...prev, fullName: derivedName }));
     }
-  }, [firebaseUser, user]);
+  }, [user, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -109,8 +117,10 @@ export default function ProfileCreate() {
       if (!formData.fullName.trim()) errs.fullName = 'profileCreate.requiredFullName';
       if (!formData.gender) errs.gender = 'profileCreate.selectGender';
       if (!formData.dateOfBirth) errs.dateOfBirth = 'profileCreate.requiredDob';
+      else if (!meetsMinimumAge(formData.dateOfBirth)) errs.dateOfBirth = 'profileCreate.minimumAge';
       if (!formData.maritalStatus) errs.maritalStatus = 'profileCreate.requiredMaritalStatus';
-      if (formData.height && (Number(formData.height) < 100 || Number(formData.height) > 250)) {
+      const heightCm = feetInchesToCm(formData.heightFeet, formData.heightInches);
+      if (Number.isNaN(heightCm) || (heightCm !== null && (heightCm < 100 || heightCm > 250))) {
         errs.height = 'profileCreate.heightRange';
       }
       if (formData.weight && (Number(formData.weight) < 30 || Number(formData.weight) > 200)) {
@@ -141,26 +151,23 @@ export default function ProfileCreate() {
     setSubmitError(null);
 
     try {
-      const dobISO = formData.dateOfBirth
-        ? new Date(formData.dateOfBirth).toISOString()
-        : undefined;
-
       const payload = {
         phone: formData.phone,
         fullName: formData.fullName,
         gender: formData.gender,
-        dateOfBirth: dobISO,
-        birthTime: formData.birthTime || undefined,
+        dateOfBirth: formData.dateOfBirth || undefined,
         maritalStatus: formData.maritalStatus,
-        height: formData.height ? parseFloat(formData.height) : undefined,
+        height: feetInchesToCm(formData.heightFeet, formData.heightInches) ?? undefined,
         weight: formData.weight ? parseFloat(formData.weight) : undefined,
-        bloodGroup: formData.bloodGroup || undefined,
         city: formData.city || undefined,
         state: formData.state || undefined,
+        permanentCity: formData.permanentCity || undefined,
+        permanentState: formData.permanentState || undefined,
         country: formData.country || 'India',
         aboutMe: formData.aboutMe || undefined,
         expectations: formData.expectations || undefined,
         highestQualification: formData.highestQualification || undefined,
+        course: formData.course || undefined,
         college: formData.college || undefined,
         occupation: formData.occupation || undefined,
         companyName: formData.companyName || undefined,
@@ -183,12 +190,12 @@ export default function ProfileCreate() {
         diet: formData.diet || undefined,
         smoking: formData.smoking || undefined,
         drinking: formData.drinking || undefined,
-        hobbies: formData.hobbies || undefined,
+        hobbies: formData.hobbies.length ? formData.hobbies : undefined,
         partnerPreference: {
           ageMin: Number(formData.ageMin) || 21,
           ageMax: Number(formData.ageMax) || 35,
-          heightMin: Number(formData.heightMin) || null,
-          heightMax: Number(formData.heightMax) || null,
+          heightMin: feetInchesToCm(formData.heightMinFeet, formData.heightMinInches),
+          heightMax: feetInchesToCm(formData.heightMaxFeet, formData.heightMaxInches),
           education: formData.partnerEducation ? [formData.partnerEducation] : [],
           occupation: formData.partnerOccupation ? [formData.partnerOccupation] : [],
           locations: formData.partnerLocation ? [formData.partnerLocation] : [],
@@ -200,7 +207,7 @@ export default function ProfileCreate() {
 
       await createProfile(payload);
       await refreshUser();
-      navigate('/dashboard');
+      navigate('/profile/edit');
     } catch (err) {
       console.error('Failed to create profile:', err);
       setSubmitError('profileCreate.submitFailed');
@@ -209,7 +216,7 @@ export default function ProfileCreate() {
     }
   };
 
-  const userEmail = user?.email || firebaseUser?.email || '';
+  const userEmail = user?.email || '';
   const userDisplayName = formData.fullName || userEmail.split('@')[0] || 'User';
 
   return (
@@ -291,14 +298,16 @@ export default function ProfileCreate() {
                   placeholder={t('fields.exampleName')}
                 />
 
-                <Input
-                  label={t('fields.whatsApp')}
-                  name="phone"
-                  type="tel"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  placeholder={t('fields.phoneWithCode')}
-                />
+                <div>
+                  <Input
+                    label={t('fields.whatsApp')}
+                    name="phone"
+                    type="tel"
+                    value={formData.phone}
+                    readOnly
+                  />
+                  <p className="text-sm text-muted">{t('profileEdit.phoneCannotChange')}</p>
+                </div>
 
                 <Input
                   label={`${t('fields.gender')} *`}
@@ -320,6 +329,7 @@ export default function ProfileCreate() {
                   name="dateOfBirth"
                   type="date"
                   value={formData.dateOfBirth}
+                  max={getMinimumAgeBirthDate()}
                   onChange={handleChange}
                   error={errors.dateOfBirth && t(errors.dateOfBirth)}
                   required
@@ -340,8 +350,9 @@ export default function ProfileCreate() {
                   <option value="AWAITING_DIVORCE">{t('options.awaitingDivorce')}</option>
                 </Input>
 
+                <h3 className="form-grid-heading">Current location</h3>
                 <Input
-                  label={t('fields.city')}
+                  label="Current city"
                   name="city"
                   value={formData.city}
                   onChange={handleChange}
@@ -349,39 +360,27 @@ export default function ProfileCreate() {
                 />
 
                 <Input
-                  label={t('fields.state')}
+                  label="Current state"
                   name="state"
                   value={formData.state}
                   onChange={handleChange}
                   placeholder={t('fields.placeholderState')}
                 />
 
-                <Input
+                <h3 className="form-grid-heading">Permanent location</h3>
+                <Input label="Permanent city" name="permanentCity" value={formData.permanentCity} onChange={handleChange} />
+                <Input label="Permanent state" name="permanentState" value={formData.permanentState} onChange={handleChange} />
+
+                <HeightFields
                   label={t('fields.height')}
-                  name="height"
-                  type="number"
-                  value={formData.height}
+                  feetName="heightFeet"
+                  inchesName="heightInches"
+                  feet={formData.heightFeet}
+                  inches={formData.heightInches}
                   onChange={handleChange}
                   error={errors.height}
-                  placeholder={t('fields.placeholderHeight')}
                 />
 
-                <Input
-                  label={t('fields.bloodGroup')}
-                  name="bloodGroup"
-                  type="select"
-                  value={formData.bloodGroup}
-                  onChange={handleChange}
-                >
-                  <option value="B_POSITIVE">B+</option>
-                  <option value="O_POSITIVE">O+</option>
-                  <option value="A_POSITIVE">A+</option>
-                  <option value="AB_POSITIVE">AB+</option>
-                  <option value="B_NEGATIVE">B-</option>
-                  <option value="O_NEGATIVE">O-</option>
-                  <option value="A_NEGATIVE">A-</option>
-                  <option value="AB_NEGATIVE">AB-</option>
-                </Input>
               </div>
 
               <Input
@@ -423,6 +422,8 @@ export default function ProfileCreate() {
                   <option value="DIPLOMA">{t('options.diploma')}</option>
                   <option value="HIGH_SCHOOL">{t('options.highSchool')}</option>
                 </Input>
+
+                <Input label="Course" name="course" value={formData.course} onChange={handleChange} placeholder="e.g. Computer Science" />
 
                 <Input
                   label={t('fields.college')}
@@ -549,13 +550,7 @@ export default function ProfileCreate() {
                 </Input>
               </div>
 
-              <Input
-                label={t('fields.hobbies')}
-                name="hobbies"
-                value={formData.hobbies}
-                onChange={handleChange}
-                  placeholder={t('fields.placeholderHobbies')}
-              />
+              <HobbiesSelector value={formData.hobbies} onChange={(hobbies) => setFormData((prev) => ({ ...prev, hobbies }))} />
             </div>
           )}
 
