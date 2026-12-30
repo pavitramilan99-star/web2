@@ -78,27 +78,16 @@ The client runs at `http://localhost:5173` and the API at `http://localhost:5000
 
 ## Deploy on Vercel
 
-Import this GitHub repository into Vercel twice, creating one project for each application. Use Node.js 22 for both.
+Import this repository as one Vercel project and keep the project root at the repository root. The root `vercel.json` defines two services: `client` (Vite) and `server` (Express). Vercel builds each service from its own directory and publishes them behind one deployment URL. Requests under `/api/` go to the API; all other requests go to the web app. The client uses the relative `/api` URL in production, so it does not need a deployment-specific API origin.
 
-| Setting | API project | Web project |
-| --- | --- | --- |
-| Root Directory | `server` | `client` |
-| Framework Preset | Express | Vite |
-| Install Command | `npm ci` | `npm ci` |
-| Build Command | Default | `npm run build` |
-| Output Directory | Default | `dist` |
-
-Deploy the API first. Set these environment variables in its Vercel project settings using your existing service values.
+Add these environment variables to the Vercel project for the API and web services to share:
 
 - `DATABASE_URL` and `DIRECT_URL` for PostgreSQL
-- `TWOFACTOR_API_KEY` for SMS
+- `TWOFACTOR_API_KEY` for SMS OTP
 - `SUPABASE_URL` and `SUPABASE_SECRET_KEY` for profile photo storage
-- `NODE_ENV` to `production`
-- `CLIENT_URL` to the web project's full HTTPS origin once it is available
+- `CLIENT_URL` as the deployment's HTTPS origin if you want to enforce an explicit CORS allowlist. Same-origin requests do not require CORS.
 
-The server's install step generates the Prisma client. Apply the required database schema to your database separately before using the deployed app. Do not put database or service credentials in the web project.
+Vercel provides `NODE_ENV=production` for production deployments. The server's install step generates the Prisma client. Apply the required database schema to your database separately before using the deployed app. Keep database and service credentials in Vercel environment settings, not in the client bundle.
 
-In the web project, set `VITE_API_URL` to the deployed API's HTTPS origin without `/api`, then deploy. Update `CLIENT_URL` in the API project to the web origin and redeploy the API. Visit `/api/health` on the API origin to confirm it is running. The web project includes a rewrite for React Router routes.
-
-Set variables for each Vercel environment you use. Preview deployments need their own web origin included in the API's comma-separated `CLIENT_URL` if they use that API.
+The API health endpoint is available at `/api/health` on the shared deployment domain. Vercel Services are in beta; see the [Vercel Services documentation](https://vercel.com/docs/services) for current availability and behavior.
 
