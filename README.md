@@ -76,3 +76,29 @@ The client runs at `http://localhost:5173` and the API at `http://localhost:5000
 - `npm run db:studio` — open Prisma Studio
 - `npm run seed` — load the sample data
 
+## Deploy on Vercel
+
+Import this GitHub repository into Vercel twice, creating one project for each application. Use Node.js 22 for both.
+
+| Setting | API project | Web project |
+| --- | --- | --- |
+| Root Directory | `server` | `client` |
+| Framework Preset | Express | Vite |
+| Install Command | `npm ci` | `npm ci` |
+| Build Command | Default | `npm run build` |
+| Output Directory | Default | `dist` |
+
+Deploy the API first. Set these environment variables in its Vercel project settings using your existing service values.
+
+- `DATABASE_URL` and `DIRECT_URL` for PostgreSQL
+- `TWOFACTOR_API_KEY` for SMS
+- `SUPABASE_URL` and `SUPABASE_SECRET_KEY` for profile photo storage
+- `NODE_ENV` to `production`
+- `CLIENT_URL` to the web project's full HTTPS origin once it is available
+
+The server's install step generates the Prisma client. Apply the required database schema to your database separately before using the deployed app. Do not put database or service credentials in the web project.
+
+In the web project, set `VITE_API_URL` to the deployed API's HTTPS origin without `/api`, then deploy. Update `CLIENT_URL` in the API project to the web origin and redeploy the API. Visit `/api/health` on the API origin to confirm it is running. The web project includes a rewrite for React Router routes.
+
+Set variables for each Vercel environment you use. Preview deployments need their own web origin included in the API's comma-separated `CLIENT_URL` if they use that API.
+
